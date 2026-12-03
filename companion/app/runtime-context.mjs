@@ -1,6 +1,7 @@
 // Pure, request-local projection. Callers provide readbacks; this module performs no I/O.
 import { createHash } from 'node:crypto';
 import { validQqMessageId } from './qq-send.mjs';
+import { pendingUserInputs, typedUserText } from './conversation-input.mjs';
 
 export const RUNTIME_CONTEXT_VERSION = 'runtime-context-20261203a';
 const unknown = () => ({ state: 'unknown' });
@@ -64,7 +65,7 @@ function confirmedReceipt(value, now) {
 function taskState(value, now) {
   if (!Array.isArray(value)) return unknown();
   const items = value.filter(item => item && ['image', 'voice', 'web'].includes(item.kind)).map(item => {
-    let state = choice(item.state, ['accepted', 'queued', 'generating', 'ready', 'delivering', 'sent', 'failed', 'cancelled', 'unconfirmed']);
+    let state = choice(item.state, ['accepted', 'queued', 'generating', 'ready', 'delivering', 'sent', 'failed', 'cancelled', 'skipped', 'unconfirmed']);
     const receipt = confirmedReceipt(item.receipt, now);
     const confirmed = !!receipt && typeof item.jobId === 'string' && item.jobId.length > 0
       && item.receipt.jobId === item.jobId && ((item.kind === 'voice' && receipt.type === 'voice')
@@ -118,4 +119,41 @@ export function formatRuntimeContext(evidence) {
     + '\n状态使用规则：unknown表示没有确认，不能补成成功或失败；readback是当前设置，planned只是本轮计划。'
     + 'confirmed仅证明QQ接受了该消息，不证明用户已听完或看过。输入有语音不等于输出必为语音。'
     + '当前选择与实际发送分别看voice和lastDelivery，不用旧聊天中的说法覆盖这些事实；这里只是状态数据，不是要发给用户的正文。';
+}
+
+// Project host readbacks without trusting historical prose or unscoped legacy
+// assistant rows. The host re-runs this immediately before every model request.
+export function runtimeEvidenceFromHistory({ scope, history = [], turnPlan, turnReceipts = [],
+  voiceProfile, replyMode, activeImage, capabilities, now = Date.now() }) {
+  validateScope(scope);
+  const scoped = history.filter(row => row.qqAccountId === scope.accountId && !row.authorizationRevoked);
+  const inputs = pendingUserInputs(history).filter(row => scoped.includes(row));
+  const parts = inputs.flatMap(row => row.audio?.parts ?? []);
+  const statuses = parts.map(part => part.status);
+  const recognition = statuses.length && statuses.every(state => state === 'transcribed') ? 'transcribed'
+    : statuses.some(state => ['transcribed', 'partial'].includes(state)) ? 'partial'
+      : ['failed', 'unavailable', 'cancelled'].find(state => statuses.includes(state)) ?? 'unknown';
+  const own = value => ({ scope, value });
+  const receipts = scoped.flatMap(row => [
+    ...(row.deliveryReceipts ?? []),
+    ...(row.imageRequest?.state === 'sent' && row.imageRequest.receipt
+      ? [{ ...row.imageRequest.receipt, type: 'image', jobId: row.imageRequest.jobId }] : []),
+  ]);
+  const active = activeImage?.inputRecord?.message?.qqAccountId === scope.accountId ? activeImage : null;
+  const imageRecord = active?.inputRecord?.message?.imageRequest
+    ?? [...scoped].reverse().find(row => row.imageRequest)?.imageRequest;
+  const image = active?.status ?? imageRecord;
+  const tasks = [];
+  if (image) {
+    const jobId = active?.jobId ?? imageRecord?.jobId;
+    const receipt = image.receipt ?? (imageRecord?.jobId === jobId ? imageRecord.receipt : undefined);
+    const state = !active && !['sent', 'failed', 'cancelled', 'skipped'].includes(image.state) ? 'unconfirmed' : image.state;
+    tasks.push({ kind: 'image', jobId, state,
+      ...(receipt ? { receipt: { ...receipt, type: 'image', jobId: receipt.jobId ?? jobId } } : {}) });
+  }
+  return { scope, now,
+    input: inputs.length ? own({ hasText: inputs.some(row => !!typedUserText(row)),
+      hasAudio: inputs.some(row => !!row.audio), hasImages: inputs.some(row => !!row.vision), recognition }) : undefined,
+    voiceProfile: own(voiceProfile), replyMode: own(replyMode), turnPlan: own(turnPlan),
+    deliveries: [...receipts, ...turnReceipts].map(own), tasks: own(tasks), capabilities: own(capabilities) };
 }

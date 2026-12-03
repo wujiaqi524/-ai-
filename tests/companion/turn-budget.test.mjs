@@ -13,6 +13,9 @@ import { conversationFlow } from '../../companion/app/conversation-flow.mjs';
 import { finalizeReply } from '../../companion/app/reply-review.mjs';
 import { buildDialogueContext } from '../../companion/app/dialogue-context.mjs';
 import { resolveImageReplyState, imageReplyStateContext } from '../../companion/app/image-reply-state.mjs';
+import { formatRuntimeContext, runtimeEvidenceFromHistory } from '../../companion/app/runtime-context.mjs';
+import { createChatScheduler } from '../../companion/app/chat-scheduler.mjs';
+import { turnPlanContext } from '../../companion/app/turn-plan.mjs';
 
 test('preparation, generation and repair consume one allowance; nested work is not double counted', async () => {
   let clock = 0;
@@ -114,11 +117,57 @@ test('all first replies have zero artificial delay; only natural subsequent bubb
 });
 
 const source = fs.readFileSync(new URL('../../companion/patches/dsh-self/lib/index.js', import.meta.url), 'utf8');
+test('merged QQ turns keep the latest operational context and never relabel another bot receipt', () => {
+  const turns = createQqTurns();
+  for (const [incomingRevision, account, replyContext, messageId] of [[1, 'bot-a', 'OLD_MODE', 1], [2, 'bot-b', 'FOREIGN_MODE', 2], [3, 'bot-a', 'CURRENT_MODE', 3]]) {
+    turns.enqueue('qq:111111', { text: String(incomingRevision), incomingRevision, replyContext,
+      mediaAccount: { id: account }, turnReceipts: [{ type: 'image', messageId }] });
+  }
+  const merged = turns.take('qq:111111');
+  assert.equal(merged.replyContext, 'CURRENT_MODE'); assert.equal(merged.text, '1\n2\n3');
+  assert.deepEqual(merged.turnReceipts.map(row => row.messageId), [1, 3]);
+});
+
+test('an unscoped queued job cannot inherit earlier operational receipts', () => {
+  const turns = createQqTurns();
+  turns.enqueue('fixture', { incomingRevision: 1, text: 'old', replyContext: 'OLD', turnReceipts: [{ messageId: 1 }] });
+  turns.enqueue('fixture', { incomingRevision: 2, text: 'new', replyContext: 'NEW' });
+  const merged = turns.take('fixture'); assert.equal(merged.replyContext, 'NEW'); assert.deepEqual(merged.turnReceipts, []);
+});
+
+test('legacy plan instructions omit frozen voice status when the runtime block owns it', () => {
+  const plan = { denied: [], image: 'none', voice: true, voiceReason: 'continuous', publication: 'none' };
+  assert.match(turnPlanContext(plan), /连续语音模式生效/);
+  const instructions = turnPlanContext(plan, { includeVoice: false });
+  assert.doesNotMatch(instructions, /连续语音模式生效|本轮采用文字|准备简短语音/);
+  assert.match(instructions, /本轮没有新图片动作/);
+});
+
+test('actual QQ dispatcher passes the latest account and plan into the production reply entry', async () => {
+  const turns = createQqTurns(), key = 'qq:111111', version = turns.receive(key), captured = [];
+  const scheduler = createChatScheduler();
+  const plan = { voice: false, image: 'none' };
+  const plannedTurn = { plan, allowed: () => true, finish: async () => {}, settle: async () => {} };
+  const context = vm.createContext({ createTurnTiming, chatAgents: [{ id: 'fixture' }], chatBusy: new Set(),
+    chatScheduler: scheduler, qqTurns: turns, setTimeout: fn => fn(), Math, Promise, console: { log() {} },
+    firstReplyPause: () => 0, qqReplyBubbles: value => [value], naturalizeQqPunctuation: value => value,
+    deliverReplyBubbles: async pieces => ({ delivered: pieces, receipts: [{ type: 'text', messageId: 123, confirmedAt: Date.now() }] }),
+    runChatTurn: async (...args) => { captured.push(args); return { reply: 'fixture', stickers: [] }; },
+    send: async () => ({ ok: true, messageId: 123 }), plannedTurn, version,
+  });
+  const begin = source.indexOf('    function platformReplyTurn('), end = source.indexOf('    async function feishuHandle', begin);
+  vm.runInContext(source.slice(begin, end) + '\nplatformReplyTurn("qq", "fixture", "test", "qq:111111", send, null, "", "111111", null, version, [], null, { id: "fixture-bot" }, null, plannedTurn);', context);
+  await scheduler.idle(); assert.equal(captured.length, 1);
+  assert.equal(captured[0][13].scope.accountId, 'fixture-bot');
+  assert.equal(captured[0][13].scope.histKey, key); assert.equal(captured[0][13].plan, plan);
+});
+
 function replyHarness({ budgetMs = 150, generate, gallery = async () => null, review, rows, userText = 'fixture', flowFn = () => ({}),
-  persona = '', soulResult = null, buildPrompt = () => '', sourceOverride = source } = {}) {
+  persona = '', soulResult = null, buildPrompt = () => '', sourceOverride = source, runtimeContext = null } = {}) {
   const histories = new Map([['qq:111111', rows ?? [{ role: 'user', content: 'fixture', ts: 1 }]]]);
   let calls = 0;
   const context = vm.createContext({ createTurnTiming, boundedStream, replyInputText, isolatedQqPromptAgent, chatHists: histories,
+    formatRuntimeContext, runtimeEvidenceFromHistory,
     chatAgents: [{ id: 'fixture', name: 'fixture', persona }], Date,
     lifeFor: () => null, mst: () => ({}), ruleScore: () => ({}), decayIco: () => ({}), appraise: () => ({}), generateCandidates: () => [],
     runPipeline: () => ({ labels: [], valence: 0 }), qzoneFactsForUser: () => ({}), resolveImageReplyState: () => null,
@@ -137,9 +186,52 @@ function replyHarness({ budgetMs = 150, generate, gallery = async () => null, re
   assert.ok(start > 0 && end > start);
   vm.runInContext(sourceOverride.slice(start, end) + '\nglobalThis.reply = runChatTurn;', context);
   const timing = createTurnTiming({ budget: createTurnBudget({ limitMs: budgetMs }) });
-  const run = () => context.reply('fixture', userText, null, 'qq:111111', null, '', '111111', { isCurrent: () => true }, [], true, timing);
+  const run = () => context.reply('fixture', userText, null, 'qq:111111', null, '', '111111', { isCurrent: () => true }, [], true, timing,
+    undefined, null, runtimeContext);
   return { run, timing, calls: () => calls, histories, context };
 }
+
+test('actual first and repair model requests each read one fresh complete runtime block', async () => {
+  const scope = { accountId: 'fixture-bot', histKey: 'qq:111111' }, requests = [];
+  const rows = [{ role: 'user', content: '[语音]', qqAccountId: scope.accountId, audio: { parts: [{ status: 'transcribed' }] } }];
+  let profile = { voice: { id: 'voice-a', label: '少女' }, revision: 1, personalRevision: 1 };
+  let mode = { ready: true, mode: 'voice', revision: 1 };
+  const h = replyHarness({ budgetMs: 1500, rows, runtimeContext: { scope, plan: { voice: true, voiceReason: 'continuous', image: 'none' } },
+    review: async (_text, _context, repair) => ({ text: await repair('重写本轮'), revised: true, reasons: [] }),
+    generate: (options, count) => (async function* () {
+      requests.push(options);
+      if (count === 1) { profile = { ...profile, voice: { id: 'voice-b', label: '清糯' }, revision: 2 }; mode = { ready: true, mode: 'text', revision: 2 }; }
+      yield { type: 'text-delta', text: 'fixture reply' }; yield { type: 'finish', reason: { kind: 'stop' } };
+    })() });
+  Object.assign(h.context, { personalVoices: { profile: () => profile }, voiceReplyModes: { get: () => mode },
+    voiceRuntimeStatus: () => ({ enabled: true, speech: { engineFiles: { ready: true } } }), qqState: () => ({ phase: 'connected' }) });
+  await h.run(); assert.equal(requests.length, 2);
+  const snapshots = requests.map(request => {
+    assert.equal((request.system.match(/【运行时状态】/gu) ?? []).length, 1);
+    assert.doesNotMatch(request.system, /自然打字/);
+    return JSON.parse(request.system.split('【运行时状态】\n')[1].split('\n')[0]);
+  });
+  assert.equal(snapshots[0].voice.id, 'voice-a'); assert.equal(snapshots[1].voice.id, 'voice-b');
+  assert.equal(snapshots[0].replyMode.mode, 'voice'); assert.equal(snapshots[1].replyMode.mode, 'text');
+  for (const state of snapshots) { assert.equal(state.input.audio, true); assert.equal(state.lastDelivery.state, 'unknown');
+    assert.equal(state.plan.state, 'planned'); assert.equal(state.capabilities.voice.state, 'unknown'); }
+});
+
+test('actual model request exposes unreadable settings as unknown and stamps account ownership on confirmed replies', async () => {
+  const scope = { accountId: 'fixture-bot', histKey: 'qq:111111' }, requests = [];
+  const h = replyHarness({ budgetMs: 1500, rows: [{ role: 'user', content: '你好', qqAccountId: scope.accountId }],
+    runtimeContext: { scope, plan: { voice: false, image: 'none' } },
+    generate: options => (async function* () { requests.push(options); yield { type: 'text-delta', text: '你好' }; })() });
+  Object.assign(h.context, { personalVoices: { profile: () => { throw Error('unreadable'); } },
+    voiceReplyModes: { get: () => ({ ready: false, mode: 'voice', revision: 2 }) }, voiceRuntimeStatus: () => ({}),
+    qqState: () => ({}), persistChatHist() {}, trimHistory: rows => rows, maybeAutoDiary() {} });
+  h.context.qqSoul.recordReply = () => {};
+  const result = await h.run();
+  const state = JSON.parse(requests[0].system.split('【运行时状态】\n')[1].split('\n')[0]);
+  assert.equal(state.voice.state, 'unknown'); assert.equal(state.replyMode.state, 'unknown');
+  result.commitReply('你好', [{ type: 'text', messageId: 77, confirmedAt: Date.now() }]);
+  assert.equal(h.histories.get(scope.histKey).at(-1).qqAccountId, scope.accountId);
+});
 test('actual main reply shares transcript plus typed correction between flow and review while preserving raw source', async () => {
   const rows = [{ role: 'user', content: '[语音]', audio: { parts: [{ status: 'transcribed', text: '周六见' }] }, ts: 1 },
     { role: 'user', content: '不对，我说的是周日', ts: 2 }];

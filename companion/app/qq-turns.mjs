@@ -41,7 +41,14 @@ export function createQqTurns() {
       const mergedTimings = new Set([...jobs.map(job => job.timing), ...s.timings.filter(row => row.version <= revision).map(row => row.timing)]);
       s.timings = s.timings.filter(row => row.version > revision);
       for (const earlier of mergedTimings) if (earlier && earlier !== timing) timing?.absorb(earlier);
-      return { ...jobs.at(-1), timing, text: jobs.map(j => j.text).join('\n'), replyContext: jobs.map(j => j.replyContext).filter(Boolean).join('\n'), turnReceipts: jobs.flatMap(j => Array.isArray(j.turnReceipts) ? j.turnReceipts : []) };
+      const latest = jobs.at(-1);
+      const accountOf = job => job?.mediaAccount?.id ?? job?.plannedTurn?.voiceScope?.accountId;
+      const account = accountOf(latest);
+      // Text may be a burst of supplements. Operational notes belong only to
+      // its latest plan, and receipts from another bot cannot be relabelled.
+      return { ...latest, timing, text: jobs.map(j => j.text).join('\n'), replyContext: latest?.replyContext ?? '',
+        turnReceipts: jobs.filter(job => account === undefined ? job === latest : accountOf(job) === account)
+          .flatMap(job => Array.isArray(job.turnReceipts) ? job.turnReceipts : []) };
     },
     start(key, version = null, { allowed = () => true, pollMs = 250 } = {}) {
       const s = scope(key), controller = new AbortController();

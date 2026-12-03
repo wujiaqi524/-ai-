@@ -108,10 +108,10 @@ export async function createTurnPlan({ text, history = [], identity, revision, p
     denied: Object.freeze(denied), actions: Object.freeze(actions), media: Object.freeze(media) });
 }
 
-export function turnPlanContext(plan) {
+export function turnPlanContext(plan, { includeVoice = true } = {}) {
   return '本轮动作计划已经确定。' + (plan.denied.length ? '当前权限不允许：' + plan.denied.join('、') + '；如实简短说明，不承诺执行。' : '')
     + (plan.image !== 'none' ? '图片只由本轮已登记的任务执行，成功与否依据回执。' : '本轮没有新图片动作，不因回复里的措辞或标记临时发图。')
-    + (plan.voice ? (plan.voiceReason === 'continuous' ? '本人连续语音模式生效，本轮准备简短语音回复。' : '本轮同时请求简短语音回复，') + '回复文字是待朗读的草稿，不代表在QQ打字；不要声称一直在打字。图片与语音分别核对结果。' : '本轮采用文字回复。之前的发送方式另看实际回执。')
+    + (includeVoice ? (plan.voice ? (plan.voiceReason === 'continuous' ? '本人连续语音模式生效，本轮准备简短语音回复。' : '本轮同时请求简短语音回复，') + '回复文字是待朗读的草稿，不代表在QQ打字；不要声称一直在打字。图片与语音分别核对结果。' : '本轮采用文字回复。之前的发送方式另看实际回执。') : '')
     + (plan.activeImage === 'cancel' ? '旧图片任务已请求停止，取消是否完成依据最终状态。' : '')
     + imageAdjustmentContext(plan.imageAdjustment)
     + (plan.publication === 'denied' ? '普通好友不能安排公开发布。' : '');

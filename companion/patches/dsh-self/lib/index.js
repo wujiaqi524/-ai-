@@ -48,7 +48,8 @@ import { readVoiceChatSettings, saveVoiceChatSettings } from '__COMPANION_APP_UR
 import { voiceClient } from '__COMPANION_APP_URL__/voice-client.mjs';
 import { voiceLibrary } from '__COMPANION_APP_URL__/voice-library.mjs';
 import { parseQqCommand, createQqCommands, QQ_COMMANDS_VERSION } from '__COMPANION_APP_URL__/qq-commands.mjs';
-import { personalVoices, personalVoiceContext, PERSONAL_VOICE_VERSION } from '__COMPANION_APP_URL__/personal-voice.mjs';
+import { personalVoices, PERSONAL_VOICE_VERSION } from '__COMPANION_APP_URL__/personal-voice.mjs';
+import { formatRuntimeContext, runtimeEvidenceFromHistory } from '__COMPANION_APP_URL__/runtime-context.mjs';
 const qqCommands = createQqCommands({ library: voiceLibrary, personalVoices, modes: voiceReplyModes, runtimeStatus: voiceRuntimeStatus });
 import { checkVoiceReadiness } from '__COMPANION_APP_URL__/voice-readiness.mjs';
 import { collectServiceStatus } from '__COMPANION_APP_URL__/service-status.mjs';
@@ -1416,7 +1417,7 @@ export function apply(ctx, config = {}) {
      * （原文不带前缀），客户端聊天框可见、上下文连贯；wx 键内保持原文。
      * 调用方负责 agent 校验与 chatBusy 防抖。
      */
-    const runChatTurn = async (agentId, text, emit, histKey = agentId, mirror, replyContext = '', soulUserId = null, turnGuard = null, turnReceipts = [], inputRecorded = false, timing = null, voiceRequested = undefined, imageCapabilities = null) => {
+    const runChatTurn = async (agentId, text, emit, histKey = agentId, mirror, replyContext = '', soulUserId = null, turnGuard = null, turnReceipts = [], inputRecorded = false, timing = null, voiceRequested = undefined, imageCapabilities = null, runtimeContext = null) => {
         timing ??= createTurnTiming();
         const budget = timing.budget;
         const endReplyProcessing = budget.enter('reply');
@@ -1427,6 +1428,25 @@ export function apply(ctx, config = {}) {
         const qqStickerDenied = /(?:不要|别|不用|不想|取消|停止|不再).{0,8}(?:发|来|用|表情)|(?:表情包|表情图).{0,6}(?:不要|别发|不用|不想)/u.test(userInput);
         const qqStickerIntent = !histKey.startsWith('qq:') || (!qqStickerDenied && /(?:发|来|给我|用|挑|找).{0,8}(?:表情包|表情图|表情)|(?:表情包|表情图).{0,8}(?:发|来|给我|用)/u.test(userInput));
         const hist = chatHists.get(histKey) ?? [];
+        const readRuntimeState = () => {
+            if (!runtimeContext?.scope) return '';
+            const scope = runtimeContext.scope;
+            const safely = read => { try { return read(); } catch { return undefined; } };
+            const runtime = safely(() => voiceRuntimeStatus());
+            return '\n' + formatRuntimeContext(runtimeEvidenceFromHistory({ scope,
+                history: chatHists.get(histKey) ?? [], turnPlan: runtimeContext.plan, turnReceipts,
+                voiceProfile: safely(() => personalVoices.profile(scope)),
+                replyMode: safely(() => voiceReplyModes.get(scope)),
+                activeImage: qqImageJobs.get(String(soulUserId)),
+                capabilities: {
+                    text: { available: safely(() => qqState(scope.accountId).phase) === 'connected' ? true : undefined, verification: 'runtime-check' },
+                    voice: { available: runtime?.enabled === false ? false : runtime?.speech?.engineFiles?.ready, verification: 'files-only' },
+                    recognition: { available: runtime?.recognition?.available, verification: 'files-only' },
+                    image: { available: safely(() => imageEngineStatus().available), verification: 'files-only' },
+                    web: { available: false, verification: 'runtime-check' },
+                },
+            }));
+        };
         if (!inputRecorded) {
             hist.push({ role: 'user', content: text, ts: now });
             chatHists.set(histKey, hist);
@@ -1502,7 +1522,7 @@ export function apply(ctx, config = {}) {
             const systemPrefix = buildChatSystemPrompt(promptAgent, stateSnapshot(now, agentId), lifeLines, stickerOn() && qqStickerIntent ? stickerCats() : [])
                 + '\n回复长度随内容：简单的话很短一句就够；普通闲聊在一段里用正常标点说完，不在句子中间硬换行。只有确实需要的独立段落、列表、步骤和代码才换行，不固定凑两句，也不为分段扩写。'
                 + (histKey.startsWith('qq:') ? '\nQQ日常聊天通常一小段，简短的问题直接接住，不每句都问问题。对方要解释、步骤，或同意你刚提出的讲解、举例、创作，就把具体内容说清楚，不机械压成45字；普通闲聊才优先简短。不要重复已知背景，不为显得亲近而每句叫昵称、夸奖或撒娇。' : '')
-                + (histKey.startsWith('qq:') ? '\n语气像熟悉的人自然打字：根据当下内容选少量口语词、语气词或表情，不设固定口头禅、称呼和emoji配额；别为了显得活泼而连发感叹、叠词或拆成多条。标点和换行按可读性自然使用。可以有明确偏好和轻微玩笑，但不假装有现实生活、身体感受或未发生的经历。' : '')
+                + (histKey.startsWith('qq:') ? '\n语气像熟悉的人自然聊天：根据当下内容选少量口语词、语气词或表情，不设固定口头禅、称呼和emoji配额；别为了显得活泼而连发感叹、叠词或拆成多条。标点和换行按可读性自然使用。可以有明确偏好和轻微玩笑，但不假装有现实生活、身体感受或未发生的经历。' : '')
                 + (histKey.startsWith('qq:') ? '\n简单确认、短感叹可以短短接住；不必每句都追问、总结、安慰或主动换话题。关心只在语境合适时顺带表达一次，尊重对方不继续说。结束时自然停下，不必套用告别语。' : '')
                 + (histKey.startsWith('qq:') ? voiceCapabilityContext(histKey, text, { requested: voiceRequested }) : '')
                 + (shortSocialTurn(responseInput) && !flow.allowExpand ? '\n这轮是简短问候、确认或感叹，一句很短的回应就够；不要机械扩写或转到无关的旧话题。' : '');
@@ -1531,7 +1551,7 @@ export function apply(ctx, config = {}) {
                 const repairDialogue = buildDialogueContext(hist, Date.now(), 60, soulUserId ? REPLY_POLICY : null);
                 const repairSystem = systemPrefix + systemContext
                     + systemFacts(getImageState(), galleryFacts, soulUserId ? imageDeliveryContext(soulUserId) : '')
-                    + readMediaPendingNote() + (repairDialogue.note ? '\n' + repairDialogue.note : '');
+                    + readMediaPendingNote() + (repairDialogue.note ? '\n' + repairDialogue.note : '') + readRuntimeState();
                 const retried = boundedStream((signal) => ctx.llm.stream({ ...rm, system: repairSystem,
                     messages: [{ role: 'user', content: [{ type: 'text', text: request }] }], maxTokens: 2048,
                     signal }), Math.min(20000, budget.remainingMs()), repairSignal);
@@ -1549,7 +1569,7 @@ export function apply(ctx, config = {}) {
             const stream = boundedStream((signal) => ctx.llm.stream({
                 ...rm,
                 system: baseSystem + mediaPendingNote
-                    + (dialogue.note ? '\n' + dialogue.note : ''),
+                    + (dialogue.note ? '\n' + dialogue.note : '') + readRuntimeState(),
                 // 历史 assistant 消息必须带 source 溯源字段：宿主 LlmRuntime.forAdapter 会读
                 // message.source.replayState，缺 source 直接 TypeError 并被门面吞成空流（v0.9.6 空回复根因）
                 messages: dialogue.messages.map((m) => ({
@@ -1682,7 +1702,9 @@ export function apply(ctx, config = {}) {
         if (deliveredReply || stickers.length || receipts.length) {
             const rels = stickers.map((s) => s.rel);
             const ts = Date.now();
-            const rec = { role: 'assistant', content: deliveredReply, ts, ...(soulUserId ? { replyPolicy: REPLY_POLICY } : {}), ...(rels.length ? { stickers: rels } : {}), ...(receipts.length ? { deliveryReceipts: receipts } : {}) };
+            const rec = { role: 'assistant', content: deliveredReply, ts,
+                ...(runtimeContext?.scope ? { qqAccountId: runtimeContext.scope.accountId } : {}),
+                ...(soulUserId ? { replyPolicy: REPLY_POLICY } : {}), ...(rels.length ? { stickers: rels } : {}), ...(receipts.length ? { deliveryReceipts: receipts } : {}) };
             committedRecord = rec;
             if (soulUserId && deliveredReply) qqSoul.recordReply(String(soulUserId), rec);
             hist.push(rec);
@@ -2349,7 +2371,9 @@ export function apply(ctx, config = {}) {
                         raw += d.delta;
                         flush();
                     }
-                }, histKey, undefined, replyContext, soulUserId, turnGuard, turnReceipts, platform === 'qq', timing, plannedTurn?.plan.voice, plannedTurn?.imageCapabilities ?? null);
+                }, histKey, undefined, replyContext, soulUserId, turnGuard, turnReceipts, platform === 'qq', timing, plannedTurn?.plan.voice, plannedTurn?.imageCapabilities ?? null,
+                    platform === 'qq' && soulUserId && mediaAccount?.id
+                        ? { scope: { accountId: mediaAccount.id, histKey }, plan: plannedTurn?.plan } : null);
                 if (turn.superseded || (turnGuard && !turnGuard.isCurrent())) {
                     deliveryOutcome = 'superseded';
                     console.log(`[self] qq newer input merged; old draft discarded ${histKey}`);
@@ -2972,8 +2996,7 @@ export function apply(ctx, config = {}) {
                 const hasNewImage = preparedNotes.some(note => String(note).startsWith('【本条图片'));
                 if (preparedNotes.length) merged += '\n' + preparedNotes.join('\n');
                 let replyContext = [
-                    turnPlanContext(plan),
-                    personalVoiceContext(voiceScope),
+                    turnPlanContext(plan, { includeVoice: false }),
                     '权限、音色等设置只接受本人当前手打指令；聊天模式另支持本轮单条完整转写中的明确语音口令。是否保存以已读回设置及本轮模式处理结果为准；未有处理结果不把转写当成已执行。这轮没有新命令不代表过去切换失败，引用和聊天描述也不证明执行过设置。',
                     plannedTurn.imageCapabilities ? imageCapabilitiesContext(plannedTurn.imageCapabilities) : '',
                     replacementNote,

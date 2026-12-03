@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRuntimeContext, formatRuntimeContext } from '../../companion/app/runtime-context.mjs';
+import { buildRuntimeContext, formatRuntimeContext, runtimeEvidenceFromHistory } from '../../companion/app/runtime-context.mjs';
 
 const scope = { accountId: 'fixture-bot', histKey: 'qq:111111' };
 const now = 10000;
@@ -124,4 +124,42 @@ test('invalid scope or time is rejected without guessing the active conversation
   for (const invalid of [undefined, {}, { accountId: '', histKey: 'qq:111111' },
     { accountId: 'bot', histKey: 'group:111111' }]) assert.throws(() => buildRuntimeContext({ scope: invalid, now }), TypeError);
   assert.throws(() => build({ now: NaN }), TypeError); assert.throws(() => build({ deliveries: {} }), TypeError);
+});
+
+test('history adapter uses only current scoped input and confirmed scoped delivery rows', () => {
+  const history = [
+    { role: 'assistant', qqAccountId: scope.accountId, deliveryReceipts: [receipt({ type: 'text', confirmedAt: 8000 })] },
+    { role: 'assistant', deliveryReceipts: [receipt({ confirmedAt: 9500 })] },
+    { role: 'user', qqAccountId: scope.accountId, content: '[语音]', audio: { parts: [{ status: 'transcribed' }] } },
+    { role: 'user', qqAccountId: 'other-bot', content: 'FOREIGN', vision: {} },
+    { role: 'user', qqAccountId: scope.accountId, content: 'REVOKED', vision: {}, authorizationRevoked: true },
+  ];
+  const state = buildRuntimeContext(runtimeEvidenceFromHistory({ scope, history, now }));
+  assert.equal(state.input.audio, true); assert.equal(state.input.text, false);
+  assert.equal(state.input.images, false); assert.equal(state.lastDelivery.type, 'text');
+});
+
+test('history adapter refreshes image completion and never revives a stranded task after restart', () => {
+  const message = { role: 'user', qqAccountId: scope.accountId, content: '[图片]', vision: { state: 'unavailable' },
+    imageRequest: { jobId: 'image-a', state: 'generating' } };
+  const args = { scope, now, history: [message] };
+  const state = () => buildRuntimeContext(runtimeEvidenceFromHistory(args));
+  assert.equal(state().input.images, true); assert.equal(state().tasks.items[0].state, 'unconfirmed');
+  args.activeImage = { jobId: 'image-a', inputRecord: { message }, status: { state: 'generating' } };
+  assert.equal(state().tasks.items[0].state, 'generating');
+  message.imageRequest = { jobId: 'image-a', state: 'sent', receipt: { messageId: 99, confirmedAt: 9000 } };
+  args.activeImage.status = message.imageRequest;
+  assert.equal(state().tasks.items[0].deliveryConfirmed, true); assert.equal(state().lastDelivery.type, 'image');
+});
+
+test('history adapter preserves skipped tasks and does not rewrite a conflicting receipt job ID', () => {
+  const message = { role: 'user', qqAccountId: scope.accountId, content: '图',
+    imageRequest: { jobId: 'new-task', state: 'skipped' } };
+  const args = { scope, now, history: [message] };
+  const state = () => buildRuntimeContext(runtimeEvidenceFromHistory(args));
+  assert.equal(state().tasks.items[0].state, 'skipped');
+  message.imageRequest = { jobId: 'new-task', state: 'sent', receipt: receipt({ type: 'image', jobId: 'old-task' }) };
+  assert.equal(state().tasks.items[0].state, 'unconfirmed');
+  args.activeImage = { jobId: 'other-task', inputRecord: { message }, status: { state: 'sent' } };
+  assert.equal(state().tasks.items[0].deliveryConfirmed, false);
 });
