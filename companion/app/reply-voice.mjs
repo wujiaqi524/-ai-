@@ -15,7 +15,7 @@ import { voiceReplyModes } from './voice-reply-mode.mjs';
 import { readVoiceEngineFiles } from './voice-engine-status.mjs';
 import { VOICE_LIBRARY_VERSION } from './voice-library.mjs';
 import { diagnoseFailure } from './failure-diagnostics.mjs';
-import { verifyGeneratedSpeech, VOICE_CONTENT_VERSION } from './voice-content-check.mjs';
+import { VOICE_CONTENT_VERSION } from './voice-content-check.mjs';
 export { readVoiceChatSettings } from './voice-chat-settings.mjs';
 
 const loadedAt = new Date().toISOString();
@@ -51,7 +51,7 @@ export function voiceRuntimeStatus({ profile = readVoiceProfile(), settings = re
       latencyVersion: 'voice-resident-20261130a',
       textPolicyVersion: VOICE_TEXT_VERSION, spokenTextSeparate: true, normalizationEnabled: voiceTextNormalizationEnabled(),
       pauseControl: 'punctuation-only', listeningReviewPending: true,
-      contentCheck: { version: VOICE_CONTENT_VERSION, enabled: true, localOnly: true, timeoutMs: 15000, listeningQualityVerified: false } },
+      contentCheck: { version: VOICE_CONTENT_VERSION, enabled: false, policy: 'send-without-asr', listeningQualityVerified: false } },
     singing: { reviewed: profile?.reviews?.singing?.status === 'approved', available: false } };
 }
 
@@ -119,7 +119,7 @@ export async function deliverManualVoiceReply({ userText, replyText, histKey, tu
   isModeCurrent = () => true,
   checkTransport = async () => {},
   getSettings = readVoiceChatSettings, getProfile = readVoiceProfile, synthesize = voiceClient.synthesize.bind(voiceClient),
-  verifySpeech = verifyGeneratedSpeech, encode = encodeVoiceForQq } = {}) {
+  encode = encodeVoiceForQq } = {}) {
   const current = () => isModeCurrent() && (!turnGuard || (turnGuard.isCurrent() && !turnGuard.signal?.aborted));
   if (!current()) return { state: 'superseded' };
   const settings = getSettings();
@@ -133,7 +133,7 @@ export async function deliverManualVoiceReply({ userText, replyText, histKey, tu
   try { prepared = prepareVoiceText(replyText, { maxChars: settings.maxChars, exact: requestsExactVoice(userText), normalize: voiceTextNormalizationEnabled() }); }
   catch { return { state: 'text', reason: 'unsuitable-text', textReason: 'preparation-failed' }; }
   if (!prepared.eligible) return { state: 'text', reason: 'unsuitable-text', textReason: prepared.reason, notice: voiceTextFallbackNotice(prepared.reason) };
-  let voice, encoded, synthesisMs, verificationMs, encodingMs, encoding = false;
+  let voice, encoded, synthesisMs, encodingMs, encoding = false;
   const matchesCurrentVoice = () => {
     try { return matchesGeneratedVoice(voice, 'speech', profile) && matchesGeneratedVoice(voice, 'speech', getProfile()); }
     catch { return false; }
@@ -156,19 +156,7 @@ export async function deliverManualVoiceReply({ userText, replyText, histKey, tu
       signal.throwIfAborted();
       if (!current() || !getSettings().enabled) throw Error('Voice reply no longer enabled');
       if (!matchesCurrentVoice()) throw new Error('生成声音与当前选择不同');
-      const verificationStarted = Date.now();
-      const check = await verifySpeech(voice, prepared.spokenText, { signal, timeoutMs: 15000 });
-      verificationMs = Date.now() - verificationStarted;
-      signal.throwIfAborted();
-      if (!current() || !getSettings().enabled) throw Error('Voice reply no longer enabled');
-      if (!matchesCurrentVoice()) throw Error('Voice choice changed during content check');
-      if (check?.state !== 'matched') throw Object.assign(Error('Voice content unconfirmed'), {
-        diagnosticCode: 'voice-content-unconfirmed', contentCheck: {
-          state: check?.state === 'rejected' ? 'rejected' : 'unconfirmed',
-          reason: ['invalid-expected-text', 'recognition-unconfirmed', 'text-differs', 'suspected-extra-repetition',
-            'suspected-tail-loss', 'check-timeout', 'recognition-unavailable'].includes(check?.reason) ? check.reason : 'unknown',
-        },
-      });
+      // Outgoing speech does not depend on ASR. Codec and selected-voice checks still apply.
       const encodingStarted = Date.now();
       encoding = true;
       encoded = await encode(voice);
@@ -181,8 +169,7 @@ export async function deliverManualVoiceReply({ userText, replyText, histKey, tu
       ? { code: 'voice-encoding-failed' } : error);
     if (error?.code === 'transport-unavailable') return current()
       ? { state: 'not-sent', reason: 'transport-unavailable', stage: error.stage, failure } : { state: 'superseded' };
-    return current() ? { state: 'text', reason: 'generation-failed', error: failure.code, failure,
-      ...(error.contentCheck ? { contentCheck: error.contentCheck } : {}) } : { state: 'superseded' };
+    return current() ? { state: 'text', reason: 'generation-failed', error: failure.code, failure } : { state: 'superseded' };
   }
   if (!current()) return { state: 'superseded' };
   if (!getSettings().enabled) return { state: 'text', reason: 'disabled' };
@@ -211,8 +198,8 @@ export async function deliverManualVoiceReply({ userText, replyText, histKey, tu
     type: 'voice', messageId: result.messageId, jobId: voice.jobId, file: encoded.file, voice: generatedIdentity,
     durationMs: encoded.durationMs, confirmedAt: Date.now(),
     spokenText: prepared.spokenText, spokenTextChanged: prepared.changed, speechTextVersion: prepared.version,
-    contentCheck: { version: VOICE_CONTENT_VERSION, state: 'matched', source: 'local-asr-consistency', listeningQualityVerified: false },
-    latency: { synthesisMs, verificationMs, encodingMs, modelReused: voice.modelReused === true,
+    contentCheck: { version: VOICE_CONTENT_VERSION, state: 'not-run', policy: 'send-without-asr', listeningQualityVerified: false },
+    latency: { synthesisMs, verificationMs: 0, encodingMs, modelReused: voice.modelReused === true,
       ...(Number.isFinite(voice.queueWaitMs) ? { queueWaitMs: voice.queueWaitMs } : {}) },
     ...(typeof turnId === 'string' && /^[a-f0-9-]{36}$/iu.test(turnId) ? { turnId } : {}),
   } };

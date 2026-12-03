@@ -9,6 +9,7 @@ import { resolvePrincipal, permits } from '../companion/app/access-policy.mjs';
 import { createQqTurns } from '../companion/app/qq-turns.mjs';
 import { deliverReplyBubbles } from '../companion/app/reply-bubbles.mjs';
 import { matchesReviewedVoice } from '../companion/app/voice-profile.mjs';
+import { voiceModeDirective } from '../companion/app/voice-reply-mode.mjs';
 
 const settings = { enabled: true, delivery: 'chat', maxChars: 120, timeoutMs: 1000 };
 const identity = { id: 'fixture', sha256: 'reviewed fixture' };
@@ -50,7 +51,7 @@ test('actual platform consumes the saved voice plan and never duplicates an alre
     let voices = 0, texts = 0, claims = 0;
     const turns = createQqTurns(); turns.receive('qq:12345');
     const plannedTurn = { plan: { voice: requested }, claim: async () => { claims++; return accepted; }, finish() {} };
-    const context = vm.createContext({ createTurnTiming, plannedTurn, chatAgents: [{ id: 'fixture' }], chatBusy: new Set(),
+    const context = vm.createContext({ createTurnTiming, explicitlyRequestsVoice, plannedTurn, chatAgents: [{ id: 'fixture' }], chatBusy: new Set(),
       chatScheduler: createChatScheduler(), qqTurns: turns, console: { log() {} }, Promise, Date, Math, setTimeout: fn => { fn(); return 0; },
       firstReplyPause: () => 0, qqReplyBubbles: value => [value], naturalizeQqPunctuation: value => value, deliverReplyBubbles,
       readVoiceChatSettings: () => settings, deliverManualVoiceReply: async args => {
@@ -142,7 +143,7 @@ test('new input cancels generation; a late result cannot send', async () => {
   assert.equal(sends, 0);
 });
 
-test('generation failure and explicit send rejection allow text; uncertain delivery stops', async () => {
+test('delivery reports generation/rejection failures without inventing a receipt; uncertain delivery stops', async () => {
   assert.equal((await deliverManualVoiceReply(options({ synthesize: async () => { throw Error('failed'); } }))).state, 'text');
   assert.equal((await deliverManualVoiceReply(options({ encode: async () => { throw Error('encoding failed'); } }))).state, 'text');
   assert.equal((await deliverManualVoiceReply(options({ sendVoice: async () => ({ ok: false, state: 'failed' }) }))).state, 'text');
@@ -182,7 +183,7 @@ test('private voice payload uses SILK and existing confirmed send handling, with
   assert.equal(sends, 1);
 });
 
-test('installed chat branch commits confirmed voice, falls back only when safe and discards superseded jobs', async () => {
+test('installed chat branch sends no text fallback and bypasses outgoing ASR', async () => {
   const source = fs.readFileSync(new URL('../companion/dsh-home/profiles/web/node_modules/dsh-self/lib/index.js', import.meta.url), 'utf8');
   const start = source.indexOf('    function platformReplyTurn('), end = source.indexOf('    async function feishuHandle', start);
   for (const outcome of ['sent', 'generation-failed', 'content-unconfirmed', 'rejected', 'unconfirmed', 'superseded', 'offline', 'revoked']) {
@@ -190,7 +191,7 @@ test('installed chat branch commits confirmed voice, falls back only when safe a
     turns.receive('qq:12345');
     let texts = 0, voices = 0;
     const commits = [];
-    const context = vm.createContext({ createTurnTiming,
+    const context = vm.createContext({ createTurnTiming, explicitlyRequestsVoice,
       chatAgents: [{ id: 'fixture' }], chatBusy: new Set(), chatScheduler: createChatScheduler(), qqTurns: turns,
       console: { log() {} }, Promise, Date, Math, setTimeout: fn => { fn(); return 0; },
       firstReplyPause: () => 0, qqReplyBubbles: value => [value], naturalizeQqPunctuation: value => value,
@@ -218,13 +219,44 @@ test('installed chat branch commits confirmed voice, falls back only when safe a
     vm.runInContext(source.slice(start, end) + '\nplatformReplyTurn("qq","fixture","发条语音","qq:12345",send,null,"","12345",null,1,[],sendVoice,{id:"fixture-bot"});', context);
     await context.chatScheduler.idle();
     assert.equal(context.chatBusy.size, 0, outcome);
-    assert.equal(texts, ['generation-failed', 'content-unconfirmed', 'rejected'].includes(outcome) ? 1 : 0, outcome);
-    assert.equal(voices, ['sent', 'rejected', 'unconfirmed'].includes(outcome) ? 1 : 0, outcome);
-    assert.equal(commits.length, ['sent', 'generation-failed', 'content-unconfirmed', 'rejected'].includes(outcome) ? 1 : 0, outcome);
+    assert.equal(texts, 0, outcome);
+    assert.equal(voices, ['sent', 'content-unconfirmed', 'rejected', 'unconfirmed'].includes(outcome) ? 1 : 0, outcome);
+    assert.equal(commits.length, ['sent', 'content-unconfirmed'].includes(outcome) ? 1 : 0, outcome);
     if (outcome === 'content-unconfirmed') {
       assert.equal(commits[0][0], '嗯，我在呢。');
-      assert.equal(voices, 0, 'unverified audio must still be withheld');
+      assert.equal(voices, 1, 'outgoing speech must not depend on ASR');
+      assert.equal(commits[0][1][0].contentCheck.state, 'not-run');
     }
     if (outcome === 'sent') assert.equal(commits[0][1][0].type, 'voice');
+  }
+});
+
+test('continuous voice suppresses text on unavailable voice, unsuitable content and model failure; explicit text override works', async () => {
+  const source = fs.readFileSync(new URL('../companion/dsh-home/profiles/web/node_modules/dsh-self/lib/index.js', import.meta.url), 'utf8');
+  const start = source.indexOf('    function platformReplyTurn('), end = source.indexOf('    async function feishuHandle', start);
+  for (const outcome of ['unavailable', 'unsuitable', 'model-failed', 'missing-sender', 'text-override']) {
+    const turns = createQqTurns(); turns.receive('qq:12345');
+    let texts = 0, voices = 0;
+    const failed = outcome === 'model-failed', override = outcome === 'text-override';
+    const plannedTurn = { plan: { voice: !override && outcome !== 'unavailable' }, voiceSnapshot: { mode: 'voice' },
+      claim: async () => true, finish() {} };
+    const context = vm.createContext({ createTurnTiming, explicitlyRequestsVoice, voiceModeDirective,
+      chatAgents: [{ id: 'fixture' }], chatBusy: new Set(), chatScheduler: createChatScheduler(), qqTurns: turns,
+      console: { log() {} }, Promise, Date, Math, setTimeout: fn => { fn(); return 0; },
+      firstReplyPause: () => 0, qqReplyBubbles: value => [value], naturalizeQqPunctuation: value => value, deliverReplyBubbles,
+      readVoiceChatSettings: () => settings,
+      deliverManualVoiceReply: args => deliverManualVoiceReply(options({ ...args,
+        synthesize: async () => { voices++; return record; } })),
+      runChatTurn: async (...args) => {
+        if (failed) args[10].failure('generation', { code: 'model-unavailable' });
+        return { reply: outcome === 'unsuitable' ? '```js\nconst a = 1;\n```' : '嗯，我在呢。', stickers: [], commitReply() {} };
+      }, send: async () => { texts++; return { ok: true, messageId: 111 }; },
+      sendVoice: outcome === 'missing-sender' ? null : async () => ({ ok: true, messageId: 222 }), plannedTurn,
+      text: override ? '这条用文字' : '今天怎么样',
+    });
+    vm.runInContext(source.slice(start, end) + '\nplatformReplyTurn("qq","fixture",text,"qq:12345",send,null,"","12345",null,1,[],sendVoice,null,null,plannedTurn);', context);
+    await context.chatScheduler.idle();
+    assert.equal(texts, override ? 1 : 0, outcome); assert.equal(voices, 0, outcome);
+    assert.equal(context.chatBusy.size, 0, outcome);
   }
 });

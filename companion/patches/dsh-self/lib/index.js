@@ -43,7 +43,7 @@ import { buildDialogueContext, cleanServiceNotices } from '__COMPANION_APP_URL__
 import { qqSoul } from '__COMPANION_APP_URL__/agentsoul/qq-bridge.mjs';
 import { REPLY_POLICY, finalizeReply, hasUnverifiedFirstPersonExperience } from '__COMPANION_APP_URL__/reply-review.mjs';
 import { extractReplyMedia } from '__COMPANION_APP_URL__/reply-media.mjs';
-import { deliverManualVoiceReply, sendPrivateVoice, encodeVoiceSample, voiceCapabilityContext, voiceRuntimeStatus } from '__COMPANION_APP_URL__/reply-voice.mjs';
+import { deliverManualVoiceReply, explicitlyRequestsVoice, sendPrivateVoice, encodeVoiceSample, voiceCapabilityContext, voiceRuntimeStatus } from '__COMPANION_APP_URL__/reply-voice.mjs';
 import { readVoiceChatSettings, saveVoiceChatSettings } from '__COMPANION_APP_URL__/voice-chat-settings.mjs';
 import { voiceClient } from '__COMPANION_APP_URL__/voice-client.mjs';
 import { voiceLibrary } from '__COMPANION_APP_URL__/voice-library.mjs';
@@ -2397,6 +2397,9 @@ export function apply(ctx, config = {}) {
                     if (turnGuard && !turnGuard.isCurrent()) return;
                 }
                 let voiceDelivery = null;
+                const voiceOnly = platform === 'qq' && (plannedTurn
+                    ? plannedTurn.plan.voice || (plannedTurn.voiceSnapshot?.mode === 'voice' && voiceModeDirective(text).override !== 'text')
+                    : explicitlyRequestsVoice(text));
                 const modelFailed = timing.snapshot().failures?.some(row => row.stage === 'generation' && row.code !== 'cancelled');
                 if (platform === 'qq' && !modelFailed && sendVoice && turn.reply && !turn.drawPrompt && !turn.portraitChosen
                     && (!plannedTurn || plannedTurn.plan.voice)) {
@@ -2431,29 +2434,28 @@ export function apply(ctx, config = {}) {
                     deliveryOutcome = ['sent', 'unconfirmed', 'superseded'].includes(voiceDelivery.state) ? voiceDelivery.state : 'not-sent';
                     if (voiceDelivery.failure) timing.failure?.(voiceDelivery.failure.stage, { diagnosticCode: voiceDelivery.failure.code });
                     if (voiceDelivery.contentCheck) console.log('[self] voice content check: ' + JSON.stringify(voiceDelivery.contentCheck));
-                    await plannedTurn?.finish('voice-reply', voiceDelivery.state, voiceDelivery.receipt ?? {});
+                    await plannedTurn?.finish('voice-reply', voiceDelivery.state === 'text' ? 'failed' : voiceDelivery.state, voiceDelivery.receipt ?? {});
                     if (['superseded', 'unconfirmed', 'not-sent'].includes(voiceDelivery.state)) {
                         console.log(`[self] qq voice ${voiceDelivery.state} ${histKey}`);
                         return;
                     }
                     if (voiceDelivery.state === 'sent') turn.commitReply?.(turn.reply, [voiceDelivery.receipt]);
-                    if (voiceDelivery.error) console.log(`[self] qq voice generation failed; keeping text ${histKey}: ${voiceDelivery.error}`);
+                    if (voiceDelivery.state !== 'sent') console.log(`[self] qq voice not sent; text fallback disabled ${histKey}: ${voiceDelivery.error ?? voiceDelivery.reason ?? voiceDelivery.state}`);
                 }
                 if (turnGuard && !turnGuard.isCurrent()) return;
                 if (turnGuard) qqTurns.sending(histKey, turnGuard);
                 stopTyping?.();
                 if (platform === 'qq') {
                     await sends;
-                    if (turn.reply && voiceDelivery?.state !== 'sent') {
+                    if (voiceOnly && voiceDelivery?.state !== 'sent') console.log(`[self] qq voice-only reply withheld ${histKey}: ${voiceDelivery?.reason ?? (modelFailed ? 'model-failed' : 'voice-unavailable')}`);
+                    if (turn.reply && !voiceOnly && voiceDelivery?.state !== 'sent') {
                         if (plannedTurn?.stage) {
                             if (!await plannedTurn.claim('text-reply') || !await plannedTurn.stage('text-reply', 'delivering')) return;
                             if (turnGuard && !turnGuard.isCurrent()) return;
                         }
                         const endDelivery = timing.observe('delivery');
                         activeStage = 'delivery';
-                        const notice = voiceDelivery?.state === 'text' && voiceDelivery.failure?.code !== 'voice-content-unconfirmed' ? voiceDelivery.failure?.code === 'qq-rejected'
-                            ? '这条语音没发成功，先用文字回复。' : voiceDelivery.failure?.userText ?? voiceDelivery.notice : '';
-                        const pieces = qqReplyBubbles(notice ? notice + '\n' + turn.reply : turn.reply, 90, { preserveLineBreaks: /分行|逐行|每行|按行|保留.{0,4}(?:换行|格式)|写.{0,6}(?:诗|歌词)|一首诗/u.test(String(text).split(/\n【本条/u)[0]) });
+                        const pieces = qqReplyBubbles(turn.reply, 90, { preserveLineBreaks: /分行|逐行|每行|按行|保留.{0,4}(?:换行|格式)|写.{0,6}(?:诗|歌词)|一首诗/u.test(String(text).split(/\n【本条/u)[0]) });
                         const result = await deliverReplyBubbles(pieces.map(naturalizeQqPunctuation), {
                             send, isCurrent: () => !turnGuard || turnGuard.isCurrent(),
                             onSent: (index, piece) => console.log(`[self] qq -> ${histKey} bubble=${index + 1}/${pieces.length} chars=${piece.length}`),

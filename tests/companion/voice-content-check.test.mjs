@@ -47,38 +47,30 @@ const options = extra => ({ requested: true, histKey: 'qq:111111', replyText: ex
   getSettings: () => ({ enabled: true, maxChars: 120, delivery: 'chat', timeoutMs: 1000 }), getProfile: () => profile,
   synthesize: async () => ({ savedVoice: identity, audio: 'fixture.wav' }), verifySpeech: async () => ({ state: 'matched' }),
   encode: async () => ({}), sendVoice: async () => ({ ok: true, messageId: 1 }), ...extra });
-test('unconfirmed or rejected checks prevent encoding and sending without regeneration', async () => {
-  for (const state of ['rejected', 'unconfirmed', undefined]) {
-    let encoded = 0, sends = 0, generations = 0;
-    const r = await deliverManualVoiceReply(options({ synthesize: async () => { generations++; return { savedVoice: identity, audio: 'fixture.wav' }; },
-      verifySpeech: async () => ({ state }), encode: async () => { encoded++; }, sendVoice: async () => { sends++; } }));
-    assert.equal(r.state, 'text'); assert.equal(r.failure.code, 'voice-content-unconfirmed');
-    assert.equal(generations, 1); assert.equal(encoded, 0); assert.equal(sends, 0);
+test('outgoing delivery never invokes ASR, even when recognition would reject or hang', async () => {
+  for (const check of [async () => ({ state: 'rejected' }), async () => { throw Error('unavailable'); }, () => new Promise(() => {})]) {
+    const calls = [];
+    const r = await deliverManualVoiceReply(options({ verifySpeech: (...args) => { calls.push('verify'); return check(...args); },
+      encode: async () => { calls.push('encode'); return {}; },
+      sendVoice: async () => { calls.push('send'); return { ok: true, messageId: 7 }; } }));
+    assert.equal(r.state, 'sent'); assert.deepEqual(calls, ['encode', 'send']);
+    assert.equal(r.receipt.contentCheck.state, 'not-run'); assert.equal(r.receipt.latency.verificationMs, 0);
+    assert.equal(r.receipt.contentCheck.listeningQualityVerified, false); assert.equal(r.receipt.spokenText, expected);
   }
 });
-test('matched check preserves ordering, sanitized receipt and one attempt on unknown delivery', async () => {
-  const calls = [];
-  const r = await deliverManualVoiceReply(options({ verifySpeech: async (_voice, text) => { calls.push('verify'); assert.equal(text, expected); return { state: 'matched', PRIVATE: 'secret' }; },
-    encode: async () => { calls.push('encode'); return { durationMs: 1000 }; }, sendVoice: async () => { calls.push('send'); return { ok: true, messageId: 7 }; } }));
-  assert.deepEqual(calls, ['verify', 'encode', 'send']); assert.equal(r.receipt.contentCheck.state, 'matched');
-  assert.equal(r.receipt.contentCheck.listeningQualityVerified, false); assert.equal(r.receipt.spokenText, expected);
-  assert.ok(Number.isFinite(r.receipt.latency.verificationMs)); assert.doesNotMatch(JSON.stringify(r), /secret|PRIVATE/u);
-  let sends = 0; const unknown = await deliverManualVoiceReply(options({ sendVoice: async () => { sends++; return { state: 'unconfirmed' }; } }));
-  assert.equal(unknown.state, 'unconfirmed'); assert.equal(sends, 1);
-});
-test('mode change, voice change and disable during checking prevent encoding and delivery', async () => {
+test('mode change, voice change and disable during synthesis still prevent encoding and delivery', async () => {
   for (const change of ['mode', 'voice', 'disabled']) {
     let current = true, selected = profile, enabled = true, encoded = 0;
     const r = await deliverManualVoiceReply(options({ isModeCurrent: () => current, getProfile: () => selected,
       getSettings: () => ({ enabled, maxChars: 120, delivery: 'chat', timeoutMs: 1000 }),
-      verifySpeech: async () => { if (change === 'mode') current = false; if (change === 'voice') selected = { ...profile, voice: { ...identity, id: 'other' } }; if (change === 'disabled') enabled = false; return { state: 'matched' }; },
+      synthesize: async () => { if (change === 'mode') current = false; if (change === 'voice') selected = { ...profile, voice: { ...identity, id: 'other' } }; if (change === 'disabled') enabled = false; return { savedVoice: identity }; },
       encode: async () => { encoded++; }, sendVoice: async () => { throw Error('must not send'); } }));
     assert.equal(r.state, change === 'mode' ? 'superseded' : 'text'); assert.equal(encoded, 0);
   }
 });
-test('expired total voice deadline rejects a late matched check without encoding it', async () => {
+test('expired synthesis deadline still prevents late encoding and delivery', async () => {
   let encoded = 0;
   const r = await deliverManualVoiceReply(options({ getSettings: () => ({ enabled: true, maxChars: 120, delivery: 'chat', timeoutMs: 10 }),
-    verifySpeech: async () => { await new Promise(r => setTimeout(r, 40)); return { state: 'matched' }; }, encode: async () => { encoded++; } }));
+    synthesize: async () => { await new Promise(r => setTimeout(r, 40)); return { savedVoice: identity }; }, encode: async () => { encoded++; } }));
   assert.equal(r.state, 'text'); await new Promise(r => setTimeout(r, 60)); assert.equal(encoded, 0);
 });
