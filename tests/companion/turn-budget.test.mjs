@@ -16,6 +16,7 @@ import { resolveImageReplyState, imageReplyStateContext } from '../../companion/
 import { formatRuntimeContext, runtimeEvidenceFromHistory } from '../../companion/app/runtime-context.mjs';
 import { createChatScheduler } from '../../companion/app/chat-scheduler.mjs';
 import { turnPlanContext } from '../../companion/app/turn-plan.mjs';
+import { readPersonalVoiceProfile } from '../../companion/app/personal-voice.mjs';
 
 test('preparation, generation and repair consume one allowance; nested work is not double counted', async () => {
   let clock = 0;
@@ -167,7 +168,7 @@ function replyHarness({ budgetMs = 150, generate, gallery = async () => null, re
   const histories = new Map([['qq:111111', rows ?? [{ role: 'user', content: 'fixture', ts: 1 }]]]);
   let calls = 0;
   const context = vm.createContext({ createTurnTiming, boundedStream, replyInputText, isolatedQqPromptAgent, chatHists: histories,
-    formatRuntimeContext, runtimeEvidenceFromHistory,
+    formatRuntimeContext, runtimeEvidenceFromHistory, readPersonalVoiceProfile,
     chatAgents: [{ id: 'fixture', name: 'fixture', persona }], Date,
     lifeFor: () => null, mst: () => ({}), ruleScore: () => ({}), decayIco: () => ({}), appraise: () => ({}), generateCandidates: () => [],
     runPipeline: () => ({ labels: [], valence: 0 }), qzoneFactsForUser: () => ({}), resolveImageReplyState: () => null,
@@ -192,7 +193,7 @@ function replyHarness({ budgetMs = 150, generate, gallery = async () => null, re
 }
 
 test('actual first and repair model requests each read one fresh complete runtime block', async () => {
-  const scope = { accountId: 'fixture-bot', histKey: 'qq:111111' }, requests = [];
+  const scope = { accountId: 'fixture-bot', histKey: 'qq:111111' }, requests = [], runtimeProfiles = [], capabilityProfiles = [];
   const rows = [{ role: 'user', content: '[语音]', qqAccountId: scope.accountId, audio: { parts: [{ status: 'transcribed' }] } }];
   let profile = { voice: { id: 'voice-a', label: '少女' }, revision: 1, personalRevision: 1 };
   let mode = { ready: true, mode: 'voice', revision: 1 };
@@ -204,8 +205,12 @@ test('actual first and repair model requests each read one fresh complete runtim
       yield { type: 'text-delta', text: 'fixture reply' }; yield { type: 'finish', reason: { kind: 'stop' } };
     })() });
   Object.assign(h.context, { personalVoices: { profile: () => profile }, voiceReplyModes: { get: () => mode },
-    voiceRuntimeStatus: () => ({ enabled: true, speech: { engineFiles: { ready: true } } }), qqState: () => ({ phase: 'connected' }) });
+    voiceRuntimeStatus: options => { runtimeProfiles.push(options.profile.voice.id); return { enabled: true, settings: { enabled: true },
+      speech: { engineFiles: { ready: true }, identityVerified: true, canAttempt: true } }; },
+    voiceCapabilityContext: (_key, _text, options) => { capabilityProfiles.push(options.profile.voice.id); return 'PERSONAL_CAPABILITY:' + options.profile.voice.id; },
+    qqState: () => ({ phase: 'connected' }) });
   await h.run(); assert.equal(requests.length, 2);
+  assert.deepEqual(runtimeProfiles, ['voice-a', 'voice-b']); assert.deepEqual(capabilityProfiles, runtimeProfiles);
   const snapshots = requests.map(request => {
     assert.equal((request.system.match(/【运行时状态】/gu) ?? []).length, 1);
     assert.doesNotMatch(request.system, /自然打字/);

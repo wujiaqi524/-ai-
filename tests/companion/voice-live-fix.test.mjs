@@ -31,7 +31,7 @@ test('QQ record replies never require the user to start a real-time call', async
   }
   const voice = { id: 'fixture', sha256: 'fixture' }, profile = { schemaVersion: 1, mode: 'single', switchingEnabled: false,
     voice, reviews: { speech: { status: 'approved' } } };
-  assert.match(voiceCapabilityContext('qq:111111', user, { profile, settings: { enabled: true, maxChars: 120 }, engineReady: true }), /不需要用户拨打电话/u);
+  assert.match(voiceCapabilityContext('qq:111111', user, { profile, settings: { enabled: true, maxChars: 120 }, engineReady: true, identityVerified: true }), /不需要用户拨打电话/u);
 });
 
 test('a coherent slightly longer answer is not replaced with a failure sentence or rewritten only for length', async () => {

@@ -4,7 +4,8 @@ import { readVoiceProfile } from './voice-profile.mjs';
 
 export const PERSONAL_VOICE_VERSION = 'personal-voice-20261202a';
 export function personalVoiceKey(scope) {
-  if (!scope?.accountId || !/^qq:\d{5,15}$/u.test(scope.histKey)) throw Error('Invalid personal voice scope');
+  if (typeof scope?.accountId !== 'string' || !scope.accountId.trim() || scope.accountId.length > 200
+    || typeof scope.histKey !== 'string' || !/^qq:\d{5,15}$/u.test(scope.histKey)) throw Error('Invalid personal voice scope');
   return createHash('sha256').update(JSON.stringify([scope.accountId, scope.histKey])).digest('hex');
 }
 export function createPersonalVoices({ file = new URL('./personal-voices.json', import.meta.url), getProfile = readVoiceProfile, io = fs } = {}) {
@@ -53,6 +54,11 @@ export function createPersonalVoices({ file = new URL('./personal-voices.json', 
   };
 }
 export const personalVoices = createPersonalVoices();
+
+// A failed personal readback is not permission to use a global default.
+export function readPersonalVoiceProfile(scope, getProfile = personalVoices.profile) {
+  try { personalVoiceKey(scope); return getProfile(scope) ?? null; } catch { return null; }
+}
 
 export function personalVoiceContext(scope, getProfile = personalVoices.profile) {
   if (!scope) return '';

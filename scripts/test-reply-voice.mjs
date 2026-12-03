@@ -24,7 +24,7 @@ function options(overrides = {}) {
 }
 
 test('rich expression guidance applies to an explicit reviewed private voice request only', () => {
-  const voice = voiceCapabilityContext('qq:12345', '发条语音', { profile, settings, engineReady: true });
+  const voice = voiceCapabilityContext('qq:12345', '发条语音', { profile, settings, engineReady: true, identityVerified: true });
   assert.ok(voice.includes(VOICE_EXPRESSION_POLICY));
   assert.match(voice, /唱歌仍需单独/);
   for (const [key, text, config] of [['qq:12345', '今天怎么样', settings], ['qq:group:1:2', '发条语音', settings],

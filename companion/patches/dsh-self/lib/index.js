@@ -48,7 +48,7 @@ import { readVoiceChatSettings, saveVoiceChatSettings } from '__COMPANION_APP_UR
 import { voiceClient } from '__COMPANION_APP_URL__/voice-client.mjs';
 import { voiceLibrary } from '__COMPANION_APP_URL__/voice-library.mjs';
 import { parseQqCommand, createQqCommands, QQ_COMMANDS_VERSION } from '__COMPANION_APP_URL__/qq-commands.mjs';
-import { personalVoices, PERSONAL_VOICE_VERSION } from '__COMPANION_APP_URL__/personal-voice.mjs';
+import { personalVoices, readPersonalVoiceProfile, PERSONAL_VOICE_VERSION } from '__COMPANION_APP_URL__/personal-voice.mjs';
 import { formatRuntimeContext, runtimeEvidenceFromHistory } from '__COMPANION_APP_URL__/runtime-context.mjs';
 const qqCommands = createQqCommands({ library: voiceLibrary, personalVoices, modes: voiceReplyModes, runtimeStatus: voiceRuntimeStatus });
 import { checkVoiceReadiness } from '__COMPANION_APP_URL__/voice-readiness.mjs';
@@ -1432,15 +1432,21 @@ export function apply(ctx, config = {}) {
             if (!runtimeContext?.scope) return '';
             const scope = runtimeContext.scope;
             const safely = read => { try { return read(); } catch { return undefined; } };
-            const runtime = safely(() => voiceRuntimeStatus());
-            return '\n' + formatRuntimeContext(runtimeEvidenceFromHistory({ scope,
+            const profile = readPersonalVoiceProfile(scope, personalVoices.profile);
+            const runtime = safely(() => voiceRuntimeStatus({ profile }));
+            const voiceContext = voiceCapabilityContext(histKey, text, { profile,
+                settings: runtime?.settings ?? safely(() => readVoiceChatSettings()) ?? { enabled: false },
+                requested: voiceRequested, engineReady: runtime?.speech?.engineFiles?.ready === true,
+                identityVerified: runtime?.speech?.identityVerified === true,
+                recognitionAvailable: runtime?.recognition?.available === true });
+            return voiceContext + '\n' + formatRuntimeContext(runtimeEvidenceFromHistory({ scope,
                 history: chatHists.get(histKey) ?? [], turnPlan: runtimeContext.plan, turnReceipts,
-                voiceProfile: safely(() => personalVoices.profile(scope)),
+                voiceProfile: profile,
                 replyMode: safely(() => voiceReplyModes.get(scope)),
                 activeImage: qqImageJobs.get(String(soulUserId)),
                 capabilities: {
                     text: { available: safely(() => qqState(scope.accountId).phase) === 'connected' ? true : undefined, verification: 'runtime-check' },
-                    voice: { available: runtime?.enabled === false ? false : runtime?.speech?.engineFiles?.ready, verification: 'files-only' },
+                    voice: { available: runtime?.speech?.canAttempt, verification: 'files-only' },
                     recognition: { available: runtime?.recognition?.available, verification: 'files-only' },
                     image: { available: safely(() => imageEngineStatus().available), verification: 'files-only' },
                     web: { available: false, verification: 'runtime-check' },
@@ -1524,7 +1530,7 @@ export function apply(ctx, config = {}) {
                 + (histKey.startsWith('qq:') ? '\nQQ日常聊天通常一小段，简短的问题直接接住，不每句都问问题。对方要解释、步骤，或同意你刚提出的讲解、举例、创作，就把具体内容说清楚，不机械压成45字；普通闲聊才优先简短。不要重复已知背景，不为显得亲近而每句叫昵称、夸奖或撒娇。' : '')
                 + (histKey.startsWith('qq:') ? '\n语气像熟悉的人自然聊天：根据当下内容选少量口语词、语气词或表情，不设固定口头禅、称呼和emoji配额；别为了显得活泼而连发感叹、叠词或拆成多条。标点和换行按可读性自然使用。可以有明确偏好和轻微玩笑，但不假装有现实生活、身体感受或未发生的经历。' : '')
                 + (histKey.startsWith('qq:') ? '\n简单确认、短感叹可以短短接住；不必每句都追问、总结、安慰或主动换话题。关心只在语境合适时顺带表达一次，尊重对方不继续说。结束时自然停下，不必套用告别语。' : '')
-                + (histKey.startsWith('qq:') ? voiceCapabilityContext(histKey, text, { requested: voiceRequested }) : '')
+                + (histKey.startsWith('qq:') && !runtimeContext?.scope ? voiceCapabilityContext(histKey, text, { requested: voiceRequested }) : '')
                 + (shortSocialTurn(responseInput) && !flow.allowExpand ? '\n这轮是简短问候、确认或感叹，一句很短的回应就够；不要机械扩写或转到无关的旧话题。' : '');
             const systemContext = '\n相邻多条用户消息可能是在补充同一个意思，综合所有尚未回应的内容后再回答，不逐条机械应答。对方纠正你的理解时按新解释调整，不编“我故意绕开名字考你”等事后理由，不怪对方把话题带乱。解释、举例、讲讲的请求可以展开；普通闲聊不堆比喻、不表演机灵。'
                 + '\n不要把猜测当对方的事实、偏好或真实心理；没有依据时不补一套解释，不为了显得懂而编歌词、经历或功能完成情况。可以表达当前看法；角色设定不代表真实身体感觉。对方短短肯定、纠正或收尾时，允许话题自然停住，不每轮追加问题、不反复改写同一个追问，也不赌气宣布不聊了。'
@@ -2400,7 +2406,7 @@ export function apply(ctx, config = {}) {
                     const gate = mediaAccount ? createMediaTransportGate({ accountId: mediaAccount.id, expectedAccount: mediaAccount,
                         getAccounts: () => qqAccounts, maxAgeMs: readVoiceChatSettings().timeoutMs }) : null;
                     voiceDelivery = await deliverManualVoiceReply({ userText: text, replyText: turn.reply, histKey, turnGuard, sendVoice,
-                        ...(plannedTurn?.voiceScope ? { getProfile: () => { try { return personalVoices.profile(plannedTurn.voiceScope); } catch { return null; } } } : {}),
+                        ...(plannedTurn?.voiceScope ? { getProfile: () => readPersonalVoiceProfile(plannedTurn.voiceScope, personalVoices.profile) } : {}),
                         turnId: timing.snapshot().turnId,
                         ...(plannedTurn?.voiceScope ? { isModeCurrent: () => voiceReplyModes.matches(plannedTurn.voiceScope, plannedTurn.voiceSnapshot) } : {}),
                         ...(plannedTurn ? { requested: plannedTurn.plan.voice } : {}),

@@ -73,7 +73,7 @@ export function createQqCommands({ library, personalVoices, modes, runtimeStatus
           ...voices.map((item, index) => `${index + 1}. ${item.label}${item.id === personal.voice.id ? ' ✓' : ''}${item.available ? '' : '（暂不可用）'}`),
           '', '切换：/音色 1 或 切换音色 少女', '试听：/试听 1 或 /试听 御姐', '只影响你，朋友的音色不变。'].join('\n') };
         if (command.kind === 'status') {
-          const mode = modes.get(scope), status = runtimeStatus();
+          const mode = modes.get(scope), status = runtimeStatus({ profile: personal });
           return { text: `当前音色：${current?.label ?? '暂时读不到'}\n你的回复模式：${mode.ready ? mode.mode === 'voice' ? '语音' : '文字' : '设置暂时读不到'}\n语音输出：${current?.available && status.enabled && status.speech?.identityVerified && status.speech?.engineFiles?.ready !== false ? '可尝试' : '暂不可用'}\n正在合成/等待：${status.queue?.active ? '是' : '否'} / ${status.queue?.waiting ?? 0}\n发“帮助”看菜单。` };
         }
         const choice = command.choice;

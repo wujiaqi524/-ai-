@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { voiceClient } from './voice-client.mjs';
 import { sendOnebotMessage, validQqMessageId } from './qq-send.mjs';
 import { withDeadline } from './deadline.mjs';
-import { readVoiceProfile, matchesReviewedVoice, matchesGeneratedVoice } from './voice-profile.mjs';
+import { readVoiceProfile, currentVoiceRevision, matchesReviewedVoice, matchesGeneratedVoice } from './voice-profile.mjs';
 import { readVoiceChatSettings } from './voice-chat-settings.mjs';
 import { MEDIA_TRANSPORT_VERSION } from './media-transport.mjs';
 import { recognitionInputStatus } from './qq-audio.mjs';
@@ -22,16 +22,15 @@ const loadedAt = new Date().toISOString();
 const codecRequire = createRequire(new URL('../dsh-home/profiles/web/node_modules/dsh-self/package.json', import.meta.url));
 export const VOICE_EXPRESSION_POLICY = '语音像平时随口聊天，情绪跟着这轮内容变化：可以亲近、开心、惊讶、疑惑、思考、安慰或轻松打趣，也允许平静陈述。语气词不限词表，例如呀、啊、耶、哦、嗯、欸、咦、哇、唔只是例子；按语境自然选用，也可以不用。丰富表达靠措辞、句式和自然停顿，不是每句硬加语气词。不固定口头禅，不连续堆词，不刻意夹嗓、撒娇或拖长尾音，不把括号里的情绪说明写进要读的正文。用户需要认真回答时优先清楚准确，不为活泼而打断意思。';
 
-export function voiceRuntimeStatus() {
-  const profile = readVoiceProfile(), settings = readVoiceChatSettings();
-  const recognition = recognitionInputStatus();
+export function voiceRuntimeStatus({ profile = readVoiceProfile(), settings = readVoiceChatSettings(),
+  recognition = recognitionInputStatus(), engineFiles = readVoiceEngineFiles(),
+  readVoiceBytes = id => readFileSync(new URL(`./voice-engine/breeze/voices/${id}.breeze`, import.meta.url)) } = {}) {
   let identityVerified = false;
   try {
-    const selection = JSON.parse(readFileSync(new URL('./voice-engine/breeze/voice-selection.json', import.meta.url), 'utf8'));
-    const id = profile?.schemaVersion === 2 ? profile.voice.id : selection.defaultVoice;
-    const expected = profile?.schemaVersion === 2 ? profile.voice.sha256 : selection.defaultVoiceSha256;
+    const id = profile?.voice?.id;
+    const expected = profile?.voice?.sha256;
     if (/^[A-Za-z0-9_-]{1,64}$/u.test(id)) {
-      const bytes = readFileSync(new URL(`./voice-engine/breeze/voices/${id}.breeze`, import.meta.url));
+      const bytes = readVoiceBytes(id);
       const sha256 = createHash('sha256').update(bytes).digest('hex');
       identityVerified = bytes.subarray(0, 4).toString() === 'BRZV' && expected === sha256
         && matchesReviewedVoice({ id, sha256 }, 'speech', profile);
@@ -41,12 +40,13 @@ export function voiceRuntimeStatus() {
     continuous: voiceReplyModes.status(),
     settings, queue: voiceClient.status(), recognitionAvailable: recognition.available, recognition, mode: profile?.mode ?? 'unconfigured',
     voiceId: profile?.voice?.id ?? null, switchingEnabled: profile?.switchingEnabled === true,
-    voiceLabel: profile?.voice?.label ?? '原 A', voiceLibraryVersion: VOICE_LIBRARY_VERSION,
+    voiceLabel: profile?.voice?.label ?? null, voiceLibraryVersion: VOICE_LIBRARY_VERSION,
     speech: { reviewed: profile?.schemaVersion === 2
       ? profile.voices?.find(voice => voice.id === profile.voice.id)?.listeningReview === 'approved'
       : profile?.reviews?.speech?.status === 'approved',
       authorized: matchesReviewedVoice(profile?.voice, 'speech', profile), identityVerified,
-      engineFiles: readVoiceEngineFiles(),
+      engineFiles,
+      canAttempt: settings.enabled === true && engineFiles.ready === true && identityVerified,
       runtimeCheckVersion: 'voice-live-fix-20261130a',
       latencyVersion: 'voice-resident-20261130a',
       textPolicyVersion: VOICE_TEXT_VERSION, spokenTextSeparate: true, normalizationEnabled: voiceTextNormalizationEnabled(),
@@ -63,9 +63,13 @@ export function explicitlyRequestsVoice(input) {
   return /(?:发|来|回)(?:给我)?(?:一(?:条|段|句)|条|段|个|一下)?语音|用语音(?:跟我|给我|和我)?(?:说|回|聊)|语音(?:回复|回我|跟我说|说句话)|想听(?:听)?你的声音|让我听(?:听)?你的声音/u.test(text);
 }
 
-export function voiceCapabilityContext(histKey, userText, { profile = readVoiceProfile(), settings = readVoiceChatSettings(), requested, engineReady = readVoiceEngineFiles().ready } = {}) {
-  const available = /^qq:\d+$/u.test(histKey) && settings.enabled && engineReady && matchesReviewedVoice(profile?.voice, 'speech', profile);
-  const input = recognitionInputStatus().available
+export function voiceCapabilityContext(histKey, userText, { profile = readVoiceProfile(), settings = readVoiceChatSettings(), requested,
+  engineReady = readVoiceEngineFiles().ready,
+  identityVerified = voiceRuntimeStatus({ profile, settings }).speech.identityVerified,
+  recognitionAvailable = recognitionInputStatus().available } = {}) {
+  const available = /^qq:\d+$/u.test(histKey) && settings.enabled && engineReady && identityVerified === true
+    && matchesReviewedVoice(profile?.voice, 'speech', profile);
+  const input = recognitionAvailable
     ? '当前已接入QQ语音转写；本轮是否听清以实际语音附件为准，未转写成功时不猜内容。'
     : '当前QQ语音识别不可用，不假装听懂语音。';
   if (!available) return '\n' + input + '当前不能发送QQ语音。这里的语音能力是聊天里的录音条，不是实时通话；不要要求用户发起通话或点击通话按钮。对方要求语音时简短说明现在只能用文字，不承诺稍后补发。';
@@ -121,13 +125,19 @@ export async function deliverManualVoiceReply({ userText, replyText, histKey, tu
   const settings = getSettings();
   if (!settings.enabled || !/^qq:\d+$/u.test(histKey) || typeof sendVoice !== 'function'
     || !(requested === undefined ? explicitlyRequestsVoice(userText) : requested === true)) return { state: 'text' };
-  const profile = getProfile();
+  let profile;
+  try { profile = structuredClone(getProfile()); }
+  catch { return { state: 'text', reason: 'voice-profile-unavailable' }; }
   if (!matchesReviewedVoice(profile?.voice, 'speech', profile)) return { state: 'text', reason: 'voice-awaiting-review' };
   let prepared;
   try { prepared = prepareVoiceText(replyText, { maxChars: settings.maxChars, exact: requestsExactVoice(userText), normalize: voiceTextNormalizationEnabled() }); }
   catch { return { state: 'text', reason: 'unsuitable-text', textReason: 'preparation-failed' }; }
   if (!prepared.eligible) return { state: 'text', reason: 'unsuitable-text', textReason: prepared.reason, notice: voiceTextFallbackNotice(prepared.reason) };
   let voice, encoded, synthesisMs, verificationMs, encodingMs, encoding = false;
+  const matchesCurrentVoice = () => {
+    try { return matchesGeneratedVoice(voice, 'speech', profile) && matchesGeneratedVoice(voice, 'speech', getProfile()); }
+    catch { return false; }
+  };
   try {
     await checkTransport({ signal: turnGuard?.signal, stage: 'before-enqueue' });
     if (!current()) return { state: 'superseded' };
@@ -138,19 +148,20 @@ export async function deliverManualVoiceReply({ userText, replyText, histKey, tu
         beforeStart: queueSignal => {
           if (!current() || !getSettings().enabled) throw Error('Voice reply no longer enabled');
           const selected = getProfile();
-          if (!selected || selected.revision !== profile.revision || selected.voice?.id !== profile.voice.id) throw Error('Voice choice changed while queued');
+          if (!selected || selected.revision !== profile.revision || selected.voice?.id !== profile.voice.id
+            || selected.voice?.sha256 !== profile.voice.sha256) throw Error('Voice choice changed while queued');
           return checkTransport({ signal: queueSignal, stage: 'before-start' });
         } });
       synthesisMs = Date.now() - synthesisStarted;
       signal.throwIfAborted();
       if (!current() || !getSettings().enabled) throw Error('Voice reply no longer enabled');
-      if (!matchesGeneratedVoice(voice, 'speech', getProfile())) throw new Error('生成声音与当前选择不同');
+      if (!matchesCurrentVoice()) throw new Error('生成声音与当前选择不同');
       const verificationStarted = Date.now();
       const check = await verifySpeech(voice, prepared.spokenText, { signal, timeoutMs: 15000 });
       verificationMs = Date.now() - verificationStarted;
       signal.throwIfAborted();
       if (!current() || !getSettings().enabled) throw Error('Voice reply no longer enabled');
-      if (!matchesGeneratedVoice(voice, 'speech', getProfile())) throw Error('Voice choice changed during content check');
+      if (!matchesCurrentVoice()) throw Error('Voice choice changed during content check');
       if (check?.state !== 'matched') throw Object.assign(Error('Voice content unconfirmed'), { diagnosticCode: 'voice-content-unconfirmed' });
       const encodingStarted = Date.now();
       encoding = true;
@@ -168,15 +179,19 @@ export async function deliverManualVoiceReply({ userText, replyText, histKey, tu
   }
   if (!current()) return { state: 'superseded' };
   if (!getSettings().enabled) return { state: 'text', reason: 'disabled' };
-  if (!matchesGeneratedVoice(voice, 'speech', getProfile())) return { state: 'text', reason: 'voice-awaiting-review' };
+  if (!matchesCurrentVoice()) return { state: 'text', reason: 'voice-awaiting-review' };
+  const generatedIdentity = Object.freeze({ id: voice.savedVoice.id, sha256: voice.savedVoice.sha256,
+    label: profile.voice.label ?? null, revision: currentVoiceRevision(profile) });
   let result, sendStarted = false;
   try {
     const checkedAccount = await checkTransport({ signal: turnGuard?.signal, stage: 'before-send' });
     if (!current()) return { state: 'superseded' };
     if (!getSettings().enabled) return { state: 'text', reason: 'disabled' };
-    if (!matchesGeneratedVoice(voice, 'speech', getProfile())) return { state: 'text', reason: 'voice-awaiting-review' };
+    if (!matchesCurrentVoice()) return { state: 'text', reason: 'voice-awaiting-review' };
     await onSending();
     if (!current()) return { state: 'superseded' };
+    if (!getSettings().enabled) return { state: 'text', reason: 'disabled' };
+    if (!matchesCurrentVoice()) return { state: 'text', reason: 'voice-awaiting-review' };
     sendStarted = true;
     result = await sendVoice(encoded, checkedAccount);
   } catch (error) {
@@ -186,7 +201,7 @@ export async function deliverManualVoiceReply({ userText, replyText, histKey, tu
     return { state: 'unconfirmed', reason: 'transport-error', failure: diagnoseFailure('delivery', error) };
   }
   if (result?.ok && validQqMessageId(result.messageId)) return { state: 'sent', receipt: {
-    type: 'voice', messageId: result.messageId, jobId: voice.jobId, file: encoded.file,
+    type: 'voice', messageId: result.messageId, jobId: voice.jobId, file: encoded.file, voice: generatedIdentity,
     durationMs: encoded.durationMs, confirmedAt: Date.now(),
     spokenText: prepared.spokenText, spokenTextChanged: prepared.changed, speechTextVersion: prepared.version,
     contentCheck: { version: VOICE_CONTENT_VERSION, state: 'matched', source: 'local-asr-consistency', listeningQualityVerified: false },
