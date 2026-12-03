@@ -8,6 +8,7 @@ import { reviewGalleryReply, isGalleryInventoryQuery, galleryCountReply } from '
 import { readVoiceEngineFiles } from './voice-engine-status.mjs';
 import { reviewImageAdjustmentReply, imageAdjustmentFallback } from './image-adjustment.mjs';
 import { imageCapabilityReply, isImageCapabilityQuestion } from './image-capabilities.mjs';
+import { voiceSelectionCorrection } from './runtime-context.mjs';
 export const REPLY_POLICY = 'qq-natural-20261028d';
 const userText = value => String(value ?? '').split(/\n【本条/u)[0].trim();
 const plain = (value) => String(value ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/<think>[\s\S]*$/, '').replace(/\[\[[^\]]*\]\]/g, '').trim();
@@ -180,6 +181,8 @@ export async function finalizeReply(draft, context, generate) {
     return { ...value, imageState, deliveryConfirmed: imageState?.state === 'sent' };
   };
   context = refresh(context);
+  const voiceCorrection = voiceSelectionCorrection(draft, context?.user, context?.getRuntimeState?.() ?? context?.runtimeState);
+  if (voiceCorrection) return { text: voiceCorrection, revised: true, reasons: ['saved-voice-facts-correction'] };
   const imageAnswer = directImageAnswer(context?.user, context?.history);
   if (imageAnswer) return { text: imageAnswer, revised: true, reasons: ['current-visual-evidence-answer'] };
   if (context?.imageCapabilities && isImageCapabilityQuestion(context.user)) {
@@ -263,6 +266,8 @@ export async function finalizeReply(draft, context, generate) {
   try {
     const replacement = await generate(repairRequest(draft, { ...context, reasons: first.reasons }));
     context = refresh(context);
+    const correctedVoice = voiceSelectionCorrection(replacement, currentUser, context?.getRuntimeState?.() ?? context?.runtimeState);
+    if (correctedVoice) return { text: correctedVoice, revised: true, reasons: [...first.reasons, 'saved-voice-facts-correction'] };
     const checked = reviewReply(replacement, context);
     if (checked.ok || checked.reasons.every(reason => reason === 'too-long-for-chat') && [...plain(replacement)].length <= lengthSoftLimit) return { text: replacement, revised: true, reasons: first.reasons };
     if (checked.reasons.some(reason => ['ignoring-confirmed-image', 'image-task-not-running'].includes(reason))) {

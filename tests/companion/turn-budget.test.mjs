@@ -13,7 +13,7 @@ import { conversationFlow } from '../../companion/app/conversation-flow.mjs';
 import { finalizeReply } from '../../companion/app/reply-review.mjs';
 import { buildDialogueContext } from '../../companion/app/dialogue-context.mjs';
 import { resolveImageReplyState, imageReplyStateContext } from '../../companion/app/image-reply-state.mjs';
-import { formatRuntimeContext, runtimeEvidenceFromHistory } from '../../companion/app/runtime-context.mjs';
+import { buildRuntimeContext, formatRuntimeContext, runtimeEvidenceFromHistory } from '../../companion/app/runtime-context.mjs';
 import { createChatScheduler } from '../../companion/app/chat-scheduler.mjs';
 import { turnPlanContext } from '../../companion/app/turn-plan.mjs';
 import { readPersonalVoiceProfile } from '../../companion/app/personal-voice.mjs';
@@ -168,7 +168,7 @@ function replyHarness({ budgetMs = 150, generate, gallery = async () => null, re
   const histories = new Map([['qq:111111', rows ?? [{ role: 'user', content: 'fixture', ts: 1 }]]]);
   let calls = 0;
   const context = vm.createContext({ createTurnTiming, boundedStream, replyInputText, isolatedQqPromptAgent, chatHists: histories,
-    formatRuntimeContext, runtimeEvidenceFromHistory, readPersonalVoiceProfile,
+    buildRuntimeContext, formatRuntimeContext, runtimeEvidenceFromHistory, readPersonalVoiceProfile,
     chatAgents: [{ id: 'fixture', name: 'fixture', persona }], Date,
     lifeFor: () => null, mst: () => ({}), ruleScore: () => ({}), decayIco: () => ({}), appraise: () => ({}), generateCandidates: () => [],
     runPipeline: () => ({ labels: [], valence: 0 }), qzoneFactsForUser: () => ({}), resolveImageReplyState: () => null,
@@ -220,6 +220,16 @@ test('actual first and repair model requests each read one fresh complete runtim
   assert.equal(snapshots[0].replyMode.mode, 'voice'); assert.equal(snapshots[1].replyMode.mode, 'text');
   for (const state of snapshots) { assert.equal(state.input.audio, true); assert.equal(state.lastDelivery.state, 'unknown');
     assert.equal(state.plan.state, 'planned'); assert.equal(state.capabilities.voice.state, 'unknown'); }
+});
+
+test('actual QQ reply corrects a denial against freshly read personal voice facts', async () => {
+  const scope = { accountId: 'fixture-bot', histKey: 'qq:111111' }, userText = '你现在音色切换成功了吗？';
+  const h = replyHarness({ budgetMs: 1500, userText, rows: [{ role: 'user', content: userText, qqAccountId: scope.accountId }],
+    runtimeContext: { scope, plan: { voice: false, image: 'none' } }, review: finalizeReply,
+    generate: () => (async function* () { yield { type: 'text-delta', text: '我没看到音色切换。' }; })() });
+  Object.assign(h.context, { personalVoices: { profile: () => ({ voice: { id: 'voice-a', label: '清糯日常' }, revision: 2, personalRevision: 1 }) },
+    voiceReplyModes: { get: () => ({ ready: true, mode: 'text', revision: 1 }) }, voiceRuntimeStatus: () => ({}), qqState: () => ({}) });
+  const result = await h.run(); assert.equal(result.reply, '已经切好了，现在是「清糯日常」。'); assert.equal(h.calls(), 1);
 });
 
 test('actual model request exposes unreadable settings as unknown and stamps account ownership on confirmed replies', async () => {

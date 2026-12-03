@@ -35,7 +35,7 @@ function selectedVoice(profile) {
   if (!profile || profile.ready === false || !voiceId(profile.voice?.id) || !label(profile.voice?.label)
       || !integer(profile.revision) || !integer(profile.personalRevision)) return unknown();
   return { state: 'readback', source: profile.personalRevision > 0 ? 'personal-selection' : 'global-default',
-    id: profile.voice.id, label: label(profile.voice.label), revision: profile.revision };
+    id: profile.voice.id, label: label(profile.voice.label), revision: profile.revision, selectionSaved: profile.personalRevision > 0 };
 }
 
 function replyMode(value) {
@@ -118,7 +118,22 @@ export function formatRuntimeContext(evidence) {
   return '【运行时状态】\n' + JSON.stringify(buildRuntimeContext(evidence))
     + '\n状态使用规则：unknown表示没有确认，不能补成成功或失败；readback是当前设置，planned只是本轮计划。'
     + 'confirmed仅证明QQ接受了该消息，不证明用户已听完或看过。输入有语音不等于输出必为语音。'
+    + 'voice.selectionSaved=true表示本人的音色选择已保存并读回，问是否切换成功时据此回答当前label；不因这轮没有切换命令、没有语音回执或以前失败而否认保存结果。保存成功不等于本条语音已发出。'
     + '当前选择与实际发送分别看voice和lastDelivery，不用旧聊天中的说法覆盖这些事实；这里只是状态数据，不是要发给用户的正文。';
+}
+
+// Correct a denial of known settings, not ordinary opinions about voices or
+// instructions to quote/translate a sentence. Never derive saved state from prose.
+export function voiceSelectionCorrection(draft, user, snapshot) {
+  const voice = snapshot?.voice;
+  if (voice?.state !== 'readback' || voice.source !== 'personal-selection' || voice.selectionSaved !== true || !voice.label) return null;
+  const query = String(user ?? '').trim();
+  if (!/音色|声音|切换/u.test(query) || !/你|现在|当前|切换|换好|换了/u.test(query)
+    || /翻译|引用|原话|写.{0,4}(?:故事|小说)|朋友|我的(?:音色|声音)|顺便|另外|以及|同时|并且/u.test(query)) return null;
+  const text = String(draft ?? '').replace(/“[^”]*”|「[^」]*」|『[^』]*』|"[^"\n]*"|```[\s\S]*?```/gu, '');
+  const clauses = text.split(/[，,。；;！？!?\n]/u).filter(part => !/之前|以前|当时|不是没|并非没|不能说没/u.test(part));
+  const denied = clauses.some(part => /(?:没|没有|尚未)(?:切换(?:成功)?|切成功|换成功|换好|换音色)|(?:没|没有)(?:看到|看见|收到).{0,12}(?:切换|音色|声音)|(?:不知道|不清楚|无法确认|没法确认|不确定|看不到|看不见).{0,12}(?:音色|切换|换好|声音)|(?:音色|切换).{0,12}(?:不知道|不清楚|没法确认|无法确认|不确定|看不到|看不见)/u.test(part));
+  return denied ? '已经切好了，现在是「' + voice.label + '」。' : null;
 }
 
 // Project host readbacks without trusting historical prose or unscoped legacy

@@ -49,7 +49,7 @@ import { voiceClient } from '__COMPANION_APP_URL__/voice-client.mjs';
 import { voiceLibrary } from '__COMPANION_APP_URL__/voice-library.mjs';
 import { parseQqCommand, createQqCommands, QQ_COMMANDS_VERSION } from '__COMPANION_APP_URL__/qq-commands.mjs';
 import { personalVoices, readPersonalVoiceProfile, PERSONAL_VOICE_VERSION } from '__COMPANION_APP_URL__/personal-voice.mjs';
-import { formatRuntimeContext, runtimeEvidenceFromHistory } from '__COMPANION_APP_URL__/runtime-context.mjs';
+import { buildRuntimeContext, formatRuntimeContext, runtimeEvidenceFromHistory } from '__COMPANION_APP_URL__/runtime-context.mjs';
 const qqCommands = createQqCommands({ library: voiceLibrary, personalVoices, modes: voiceReplyModes, runtimeStatus: voiceRuntimeStatus });
 import { checkVoiceReadiness } from '__COMPANION_APP_URL__/voice-readiness.mjs';
 import { collectServiceStatus } from '__COMPANION_APP_URL__/service-status.mjs';
@@ -1428,8 +1428,8 @@ export function apply(ctx, config = {}) {
         const qqStickerDenied = /(?:不要|别|不用|不想|取消|停止|不再).{0,8}(?:发|来|用|表情)|(?:表情包|表情图).{0,6}(?:不要|别发|不用|不想)/u.test(userInput);
         const qqStickerIntent = !histKey.startsWith('qq:') || (!qqStickerDenied && /(?:发|来|给我|用|挑|找).{0,8}(?:表情包|表情图|表情)|(?:表情包|表情图).{0,8}(?:发|来|给我|用)/u.test(userInput));
         const hist = chatHists.get(histKey) ?? [];
-        const readRuntimeState = () => {
-            if (!runtimeContext?.scope) return '';
+        const readRuntimeState = (snapshotOnly = false) => {
+            if (!runtimeContext?.scope) return snapshotOnly ? null : '';
             const scope = runtimeContext.scope;
             const safely = read => { try { return read(); } catch { return undefined; } };
             const profile = readPersonalVoiceProfile(scope, personalVoices.profile);
@@ -1439,7 +1439,7 @@ export function apply(ctx, config = {}) {
                 requested: voiceRequested, engineReady: runtime?.speech?.engineFiles?.ready === true,
                 identityVerified: runtime?.speech?.identityVerified === true,
                 recognitionAvailable: runtime?.recognition?.available === true });
-            return voiceContext + '\n' + formatRuntimeContext(runtimeEvidenceFromHistory({ scope,
+            const evidence = runtimeEvidenceFromHistory({ scope,
                 history: chatHists.get(histKey) ?? [], turnPlan: runtimeContext.plan, turnReceipts,
                 voiceProfile: profile,
                 replyMode: safely(() => voiceReplyModes.get(scope)),
@@ -1451,7 +1451,8 @@ export function apply(ctx, config = {}) {
                     image: { available: safely(() => imageEngineStatus().available), verification: 'files-only' },
                     web: { available: false, verification: 'runtime-check' },
                 },
-            }));
+            });
+            return snapshotOnly ? buildRuntimeContext(evidence) : voiceContext + '\n' + formatRuntimeContext(evidence);
         };
         if (!inputRecorded) {
             hist.push({ role: 'user', content: text, ts: now });
@@ -1642,7 +1643,7 @@ export function apply(ctx, config = {}) {
             const reviewed = await finalizeReply(preview, {
                 user: responseInput, rawInput: text, history: hist, deliveryConfirmed: imageState?.state === 'sent', imageState, getImageState, galleryFacts,
                 publicationConfirmed: qzoneFacts.publicationConfirmed, replyContext,
-                publications: qzoneFacts.publications ?? [], imageCapabilities,
+                publications: qzoneFacts.publications ?? [], imageCapabilities, getRuntimeState: () => readRuntimeState(true),
             }, repair).finally(endReview);
             try { timing.reviewResult?.({ revised: reviewed.revised, reasons: reviewed.reasons,
                 initialChars: [...preview].length, finalChars: [...reviewed.text].length }); } catch {}
