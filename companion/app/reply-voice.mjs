@@ -162,7 +162,13 @@ export async function deliverManualVoiceReply({ userText, replyText, histKey, tu
       signal.throwIfAborted();
       if (!current() || !getSettings().enabled) throw Error('Voice reply no longer enabled');
       if (!matchesCurrentVoice()) throw Error('Voice choice changed during content check');
-      if (check?.state !== 'matched') throw Object.assign(Error('Voice content unconfirmed'), { diagnosticCode: 'voice-content-unconfirmed' });
+      if (check?.state !== 'matched') throw Object.assign(Error('Voice content unconfirmed'), {
+        diagnosticCode: 'voice-content-unconfirmed', contentCheck: {
+          state: check?.state === 'rejected' ? 'rejected' : 'unconfirmed',
+          reason: ['invalid-expected-text', 'recognition-unconfirmed', 'text-differs', 'suspected-extra-repetition',
+            'suspected-tail-loss', 'check-timeout', 'recognition-unavailable'].includes(check?.reason) ? check.reason : 'unknown',
+        },
+      });
       const encodingStarted = Date.now();
       encoding = true;
       encoded = await encode(voice);
@@ -175,7 +181,8 @@ export async function deliverManualVoiceReply({ userText, replyText, histKey, tu
       ? { code: 'voice-encoding-failed' } : error);
     if (error?.code === 'transport-unavailable') return current()
       ? { state: 'not-sent', reason: 'transport-unavailable', stage: error.stage, failure } : { state: 'superseded' };
-    return current() ? { state: 'text', reason: 'generation-failed', error: failure.code, failure } : { state: 'superseded' };
+    return current() ? { state: 'text', reason: 'generation-failed', error: failure.code, failure,
+      ...(error.contentCheck ? { contentCheck: error.contentCheck } : {}) } : { state: 'superseded' };
   }
   if (!current()) return { state: 'superseded' };
   if (!getSettings().enabled) return { state: 'text', reason: 'disabled' };

@@ -2429,6 +2429,7 @@ export function apply(ctx, config = {}) {
                     endVoice(voiceDelivery.state === 'unconfirmed' ? 'unconfirmed' : ['not-sent', 'superseded'].includes(voiceDelivery.state) ? 'cancelled' : voiceDelivery.error ? 'failed' : 'ok');
                     deliveryOutcome = ['sent', 'unconfirmed', 'superseded'].includes(voiceDelivery.state) ? voiceDelivery.state : 'not-sent';
                     if (voiceDelivery.failure) timing.failure?.(voiceDelivery.failure.stage, { diagnosticCode: voiceDelivery.failure.code });
+                    if (voiceDelivery.contentCheck) console.log('[self] voice content check: ' + JSON.stringify(voiceDelivery.contentCheck));
                     await plannedTurn?.finish('voice-reply', voiceDelivery.state, voiceDelivery.receipt ?? {});
                     if (['superseded', 'unconfirmed', 'not-sent'].includes(voiceDelivery.state)) {
                         console.log(`[self] qq voice ${voiceDelivery.state} ${histKey}`);
@@ -2449,7 +2450,7 @@ export function apply(ctx, config = {}) {
                         }
                         const endDelivery = timing.observe('delivery');
                         activeStage = 'delivery';
-                        const notice = voiceDelivery?.state === 'text' ? voiceDelivery.failure?.code === 'qq-rejected'
+                        const notice = voiceDelivery?.state === 'text' && voiceDelivery.failure?.code !== 'voice-content-unconfirmed' ? voiceDelivery.failure?.code === 'qq-rejected'
                             ? '这条语音没发成功，先用文字回复。' : voiceDelivery.failure?.userText ?? voiceDelivery.notice : '';
                         const pieces = qqReplyBubbles(notice ? notice + '\n' + turn.reply : turn.reply, 90, { preserveLineBreaks: /分行|逐行|每行|按行|保留.{0,4}(?:换行|格式)|写.{0,6}(?:诗|歌词)|一首诗/u.test(String(text).split(/\n【本条/u)[0]) });
                         const result = await deliverReplyBubbles(pieces.map(naturalizeQqPunctuation), {

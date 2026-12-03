@@ -151,6 +151,15 @@ test('unreadable selection fails safely without starting synthesis', async () =>
   assert.equal(result.state, 'text'); assert.equal(result.reason, 'voice-profile-unavailable'); assert.equal(started, false);
 });
 
+test('content-check rejection retains a finite diagnostic reason and never sends unverified audio', async () => {
+  const f = fixture(); let sent = false;
+  const result = await delivery(f, { verifySpeech: async () => ({ state: 'rejected', reason: 'suspected-tail-loss', text: 'PRIVATE_CANARY' }),
+    sendVoice: async () => { sent = true; } });
+  assert.equal(result.state, 'text'); assert.equal(result.failure.code, 'voice-content-unconfirmed');
+  assert.deepEqual(result.contentCheck, { state: 'rejected', reason: 'suspected-tail-loss' });
+  assert.equal(sent, false); assert(!JSON.stringify(result).includes('PRIVATE_CANARY'));
+});
+
 test('QQ status command asks about the personal voice instead of the global default', async () => {
   const f = fixture(); f.select(owner, 'voice-b'); let checked;
   const commands = createQqCommands({ personalVoices: f.personal,

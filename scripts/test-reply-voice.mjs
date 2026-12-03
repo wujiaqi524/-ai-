@@ -221,7 +221,10 @@ test('installed chat branch commits confirmed voice, falls back only when safe a
     assert.equal(texts, ['generation-failed', 'content-unconfirmed', 'rejected'].includes(outcome) ? 1 : 0, outcome);
     assert.equal(voices, ['sent', 'rejected', 'unconfirmed'].includes(outcome) ? 1 : 0, outcome);
     assert.equal(commits.length, ['sent', 'generation-failed', 'content-unconfirmed', 'rejected'].includes(outcome) ? 1 : 0, outcome);
-    if (outcome === 'content-unconfirmed') assert.ok(commits[0][0].endsWith('嗯，我在呢。'));
+    if (outcome === 'content-unconfirmed') {
+      assert.equal(commits[0][0], '嗯，我在呢。');
+      assert.equal(voices, 0, 'unverified audio must still be withheld');
+    }
     if (outcome === 'sent') assert.equal(commits[0][1][0].type, 'voice');
   }
 });
