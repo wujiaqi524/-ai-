@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { qqReplyBubbles } from '../reply-bubbles.mjs';
+globalThis.fetch = () => { throw Error('No transport in splitting checks'); };
+for (const text of ['在呀', '这是同一个完整意思，后半句只是顺着说完，不应该拆成几个消息。', '第一句。第二句！']) assert.deepEqual(qqReplyBubbles(text), [text]);
+const paragraphs = '第一段是一个独立想法，内容稍微具体一些，保持这一段完整地发出去。\n第二段是另一个独立想法，也有足够的内容，应该单独作为一段发送。';
+assert.equal(qqReplyBubbles(paragraphs).length, 2);
+assert.equal(qqReplyBubbles(paragraphs).join(''), paragraphs.replaceAll('\n', ''));
+const long = '这是较长的合成内容，需要在完整句子边界合理分开。'.repeat(8);
+assert.equal(qqReplyBubbles(long).join(''), long);
+assert.ok(qqReplyBubbles(long).every(piece => [...piece].length <= 96));
+const emoji = '鲸🐳'.repeat(100);
+assert.equal(qqReplyBubbles(emoji).join(''), emoji);
+const code = '```js\nconst example = 1;\n```';
+assert.deepEqual(qqReplyBubbles(code), [code]);
+console.log('PASS: coherent ordinary replies stay in one bubble; substantial paragraphs, long text, code blocks and Unicode remain intact. No actual sends.');

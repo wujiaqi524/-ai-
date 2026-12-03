@@ -1,0 +1,10 @@
+[
+  {
+    "package": "torch",
+    "url": "https://download-r2.pytorch.org/whl/cu126/torch-2.7.1%2Bcu126-cp312-cp312-win_amd64.whl#sha256=7d897b5ff67e778de4a2a05d4528377003105e29854fd73ecbe965287533f08b"
+  },
+  {
+    "package": "torchaudio",
+    "url": "https://download-r2.pytorch.org/whl/cu126/torchaudio-2.7.1%2Bcu126-cp312-cp312-win_amd64.whl#sha256=33e67c2da5da68c075a065062cc39115b7af29890120c4773cfd24a9ea05a428"
+  }
+]

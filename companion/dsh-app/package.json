@@ -1,0 +1,1 @@
+﻿{ "name":"dsh-portable","private":true,"dependencies":{ "@deepseek-ai/dsh":"0.2.0-rc.2" } }

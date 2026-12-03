@@ -1,0 +1,9 @@
+{
+  "ok": false,
+  "mode": "ip-adapter-plus",
+  "validation": "pending-local-preview",
+  "adapter": "E:/NimuQDock-dsh/companion/app/image-engine/models/ip-adapter-plus_sd15.safetensors",
+  "vision": "E:/NimuQDock-dsh/companion/app/image-engine/models/clip-vision-h.safetensors",
+  "backend": "diffusion=Vulkan1,vae=Vulkan1,clip_vision=Vulkan1,te=CPU",
+  "strength": 0.8
+}

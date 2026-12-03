@@ -1,0 +1,6 @@
+{
+  "enabled": true,
+  "delivery": "chat",
+  "maxChars": 120,
+  "timeoutMs": 120000
+}

@@ -1,0 +1,25 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { verifyArtwork } from '../character-art.mjs';
+const ROOT='E:/NimuQDock-dsh/companion/app/image-engine';
+const stem='whale-sea-local-test-'+Date.now();
+const file=path.join(ROOT,'output',stem+'.png');
+const scene='The same chibi whale girl wearing a white summer sundress with navy trim, standing in three-quarter view on a sandy beach with clearly visible turquoise ocean waves, smiling and waving one small hand, other hand holding skirt. Complete arms and recognizable hands. Blue gradient hair, blue eyes, small side head fins, a curved ahoge and curled whale tail. 2D anime illustration.';
+const prompt='wide anime seaside scene, turquoise ocean and gentle waves, sandy beach, one chibi blue-haired whale girl in white sundress with navy trim, standing three-quarter view, waving one hand toward viewer, other hand holding skirt, visible complete arms and small hands, navy-to-cyan long hair, blue eyes, small whale fin ears, single curved hair strand, curled whale tail, cute 2D cel shading';
+const args=['-m',path.join(ROOT,'models/dreamshaper8-lcm.safetensors'),'--clip_vision',path.join(ROOT,'models/clip-vision-h.safetensors'),'--ip-adapter',path.join(ROOT,'models/ip-adapter-plus_sd15.safetensors'),'--ip-adapter-image',path.join(ROOT,'references/character-identity-v2-60b4fdc546bf.png'),'--ip-adapter-strength','0.45','--backend','diffusion=Vulkan1,vae=CPU,clip_vision=Vulkan1,te=CPU','-p',prompt,'-n','photograph, photorealistic, realistic human, 3d render, horn, unicorn horn, cone hat, pointed hat, character sheet, multiple characters, text, watermark, missing hands, fused hands, extra limbs, malformed arms, blank background','-o',file,'--steps','10','--cfg-scale','2.5','--sampling-method','lcm','-W','640','-H','640','--seed','718','--vae-tiling'];
+const log=fs.openSync(path.join(ROOT,'tmp',stem+'.log'),'a');
+const started=Date.now();
+console.log('Starting existing-engine local preview, no production activation or sends.');
+await new Promise((resolve,reject)=>{
+  const child=spawn(path.join(ROOT,'bin/sd-cli.exe'),args,{cwd:ROOT,windowsHide:true,stdio:['ignore',log,log],env:{...process.env,TEMP:path.join(ROOT,'tmp'),TMP:path.join(ROOT,'tmp'),LOCALAPPDATA:path.join(ROOT,'cache')}});
+  const timer=setTimeout(()=>{child.kill();reject(Error('Local test timed out'));},600000);
+  child.once('error',error=>{clearTimeout(timer);reject(error);});
+  child.once('exit',code=>{clearTimeout(timer);code===0?resolve():reject(Error('Local engine exit '+code));});
+});
+fs.closeSync(log);
+const verdict=await verifyArtwork(file,{character:true,scene});
+const result={file,scene,seconds:(Date.now()-started)/1000,source:'existing SD1.5 LCM with experimental IPAdapter, NOT downloaded Flux2 route',previewOnly:true,productionActivated:false,...verdict};
+fs.writeFileSync(file+'.verification.json',JSON.stringify(result,null,2));
+fs.writeFileSync('E:/NimuQDock-dsh/companion/app/work/whale-sea-test-20261028-result.json',JSON.stringify(result,null,2));
+console.log(JSON.stringify({file,passed:verdict.passed,seconds:result.seconds,reason:verdict.reason}));

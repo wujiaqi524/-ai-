@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "enabled": true,
+  "toolRoot": "C:/Users/25220/.codex/tools/audio-understanding",
+  "maxSeconds": 60,
+  "maxBytes": 15728640,
+  "startupTimeoutMs": 30000,
+  "requestTimeoutMs": 45000,
+  "idleTimeoutMs": 300000,
+  "maxWaiting": 4
+}

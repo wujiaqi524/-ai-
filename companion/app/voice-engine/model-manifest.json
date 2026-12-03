@@ -1,0 +1,69 @@
+{
+  "repository": "Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice",
+  "revision": "85e237c12c027371202489a0ec509ded67b5e4b5",
+  "source": "https://modelscope.cn/models/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice",
+  "hashSource": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice/tree/85e237c12c027371202489a0ec509ded67b5e4b5",
+  "files": [
+    {
+      "file": "README.md",
+      "bytes": 3263,
+      "verified": true
+    },
+    {
+      "file": "config.json",
+      "bytes": 4908,
+      "verified": true
+    },
+    {
+      "file": "generation_config.json",
+      "bytes": 245,
+      "verified": true
+    },
+    {
+      "file": "merges.txt",
+      "bytes": 1671839,
+      "verified": true
+    },
+    {
+      "file": "model.safetensors",
+      "bytes": 1811626576,
+      "sha256": "bc3c7e785eb961179c25450d1acff03f839e0002f2f3a5aeb67b5735c0fa2adb",
+      "verified": true
+    },
+    {
+      "file": "preprocessor_config.json",
+      "bytes": 127,
+      "verified": true
+    },
+    {
+      "file": "speech_tokenizer/config.json",
+      "bytes": 2336,
+      "verified": true
+    },
+    {
+      "file": "speech_tokenizer/configuration.json",
+      "bytes": 76,
+      "verified": true
+    },
+    {
+      "file": "speech_tokenizer/model.safetensors",
+      "bytes": 682293092,
+      "verified": true
+    },
+    {
+      "file": "speech_tokenizer/preprocessor_config.json",
+      "bytes": 234,
+      "verified": true
+    },
+    {
+      "file": "tokenizer_config.json",
+      "bytes": 7344,
+      "verified": true
+    },
+    {
+      "file": "vocab.json",
+      "bytes": 2776833,
+      "verified": true
+    }
+  ]
+}

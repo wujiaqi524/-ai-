@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NimuQDock-dsh 控制台</title>
+<link rel="stylesheet" href="ysti-glass.css">
+<style>
+  /* ── 控制台专用补充样式（基于 Nimu Glass UI 组件体系） ── */
+  body{background:linear-gradient(135deg,#b0c8f0 0%,#f0d8c0 25%,#b8d8f0 50%,#d8c0f0 75%,#c0d0f0 100%)!important;background-attachment:fixed!important}
+  html{background:transparent}
+  .app-container{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+  .topbar{background:rgba(255,255,255,.32);backdrop-filter:blur(50px) saturate(1.8);-webkit-backdrop-filter:blur(50px) saturate(1.8);border:1px solid rgba(255,255,255,.5);border-radius:20px;margin:12px 12px 0 12px;box-shadow:0 8px 32px rgba(0,0,0,.04);z-index:100}
+  .topbar-logo{font-size:20px;font-weight:800;letter-spacing:-.02em;color:var(--accent)}
+  .status-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 14px;background:rgba(255,255,255,.25);backdrop-filter:blur(24px) saturate(1.2);-webkit-backdrop-filter:blur(24px) saturate(1.2);border:1px solid rgba(255,255,255,.35);border-radius:var(--radius-pill);font-size:12px;font-weight:600;white-space:nowrap}
+  .status-dot{width:8px;height:8px;border-radius:50%;background:var(--text-dim)}
+  .status-dot.ok{background:#4a9}
+  .status-dot.bad{background:var(--danger)}
+  .status-pill.mode{color:#a07008;background:rgba(232,184,48,.2);border-color:rgba(232,184,48,.35)}
+  .main-layout{display:flex;flex:1;min-height:0;overflow:hidden}
+  .sidebar{width:200px;background:rgba(255,255,255,.35);backdrop-filter:blur(50px) saturate(1.8);-webkit-backdrop-filter:blur(50px) saturate(1.8);border:1px solid rgba(255,255,255,.55);border-radius:20px;margin:12px 6px 12px 12px;box-shadow:0 8px 32px rgba(0,0,0,.04);padding:16px 10px;display:flex;flex-direction:column;gap:4px;flex-shrink:0;overflow-y:auto}
+  .game-btn{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.22);border-radius:10px;font-size:13px;font-weight:500;color:var(--text-secondary);cursor:pointer;transition:all .3s ease;font-family:inherit;text-align:left;width:100%;margin-bottom:2px}
+  .game-btn:hover{background:rgba(255,255,255,.5);border-color:rgba(255,255,255,.7);color:var(--text)}
+  .game-btn.active{background:rgba(232,184,48,.28);backdrop-filter:blur(36px) saturate(1.8);-webkit-backdrop-filter:blur(36px) saturate(1.8);border-color:rgba(232,184,48,.4);color:#a07008;font-weight:700}
+  .main-content{flex:1;padding:20px 24px;overflow-y:auto;min-width:0;background:rgba(255,255,255,.22);backdrop-filter:blur(44px) saturate(1.6);-webkit-backdrop-filter:blur(44px) saturate(1.6);border:1px solid rgba(255,255,255,.45);border-radius:20px;margin:12px 12px 12px 6px;box-shadow:0 8px 32px rgba(0,0,0,.04);scrollbar-gutter:stable}
+  .section-header{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+  .section-header-icon{font-size:24px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.35);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:12px;border:1px solid rgba(255,255,255,.4)}
+  .section-title{font-size:20px;font-weight:700;letter-spacing:-.02em}
+  .section-subtitle{font-size:13px;color:var(--text-dim);margin-top:2px}
+  .hidden-view{display:none!important}
+  .sub-tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .sub-tab{padding:7px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.35);color:var(--text-dim);font-size:13px;font-weight:600;cursor:pointer;transition:all .25s var(--spring)}
+  .sub-tab:hover{background:rgba(255,255,255,.55)}
+  .sub-tab.active{background:rgba(232,184,48,.25);border-color:rgba(232,184,48,.45);color:#a07008;font-weight:700}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;margin-bottom:16px}
+  .order-card{position:relative;background:rgba(255,255,255,.45);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.5);border-radius:var(--radius);padding:18px 20px;transition:transform .3s var(--spring),box-shadow .3s ease}
+  /* backdrop-filter 会为卡片创建独立 stacking context：兄弟卡片会盖住溢出内容（如展开的下拉菜单）。
+     含展开下拉的卡片整体提升层级，让菜单浮在后续卡片之上。 */
+  .order-card:has(.glass-dd.open){z-index:20}
+  .order-card:hover{transform:translateY(-2px);box-shadow:var(--glass-shadow-hover)}
+  .card-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dim);margin-bottom:12px}
+  .kv{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:13px}
+  .kv .k{color:var(--text-secondary)}
+  .kv .v{font-weight:600}
+  .btn-group{display:flex;gap:8px;flex-wrap:wrap}
+  .btn-accept,.btn-cancel{padding:8px 18px;border-radius:var(--radius-pill);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .3s var(--spring)}
+  .btn-accept{background:rgba(107,149,137,.5);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;border:1px solid rgba(255,255,255,.3)}
+  .btn-accept:hover{background:rgba(107,149,137,.7);transform:translateY(-2px)}
+  .btn-accept.active{background:rgba(200,164,92,.7);border-color:rgba(200,164,92,.4)}
+  .btn-cancel{background:rgba(0,0,0,.03);border:1px solid rgba(0,0,0,.08);color:var(--text)}
+  .btn-cancel:hover{background:rgba(0,0,0,.06)}
+  .btn-cancel.danger{color:var(--danger);border-color:rgba(196,85,77,.25)}
+  .chip{display:inline-block;padding:4px 12px;border-radius:var(--radius-pill);font-size:12px;background:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.4);cursor:pointer;margin:2px 3px 2px 0;transition:all .2s ease;color:var(--text-secondary)}
+  .chip:hover{border-color:var(--accent);color:var(--text)}
+  .chip.cur{background:rgba(232,184,48,.3);border-color:rgba(232,184,48,.5);color:#a07008;font-weight:700}
+  .muted{font-size:12px;color:var(--text-dim)}
+  .row-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.35);border-radius:var(--radius-sm);margin-bottom:8px;font-size:13px}
+  .row-item .sid{font-size:11px;color:var(--text-dim);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .switch{position:relative;width:44px;height:24px;background:rgba(0,0,0,.08);border:1px solid rgba(0,0,0,.1);border-radius:24px;cursor:pointer;transition:.25s;flex-shrink:0}
+  .switch.on{background:var(--teal);border-color:var(--teal)}
+  .switch::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.25s;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+  .switch.on::after{left:22px}
+  .persona-card{background:rgba(255,255,255,.28);backdrop-filter:blur(36px) saturate(1.4);-webkit-backdrop-filter:blur(36px) saturate(1.4);border:1px solid rgba(255,255,255,.38);border-radius:var(--radius-sm);padding:14px 16px;margin-bottom:10px}
+  .p-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .p-name{font-weight:700;font-size:14px}
+  .p-key{font-size:11px;color:var(--text-dim)}
+  .meter{height:6px;background:rgba(0,0,0,.06);border-radius:3px;margin:4px 0 8px;overflow:hidden}
+  .meter>div{height:100%;border-radius:3px}
+  .meter .mood{background:linear-gradient(90deg,#e8d5a3,#c8a45c)}
+  .meter .energy{background:linear-gradient(90deg,#6b9589,#9fc0b5)}
+  .log-area{background:rgba(0,0,0,.05);border:1px solid rgba(0,0,0,.06);border-radius:var(--radius-sm);padding:12px;font-size:12px;line-height:1.7;height:420px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;color:var(--text);font-family:ui-monospace,Consolas,monospace}
+  /* 玻璃化表单控件 */
+  .glass-select,.glass-input{
+    background:rgba(255,255,255,.35);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);
+    border:1px solid rgba(255,255,255,.5);border-radius:var(--radius-sm);color:var(--text);font-family:inherit;
+    padding:7px 12px;font-size:13px;outline:none;transition:all .25s ease;box-shadow:0 2px 10px rgba(0,0,0,.05);
+  }
+  .glass-select:hover,.glass-input:hover{border-color:rgba(200,164,92,.45);background:rgba(255,255,255,.5)}
+  .glass-select:focus,.glass-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}
+  .glass-input::placeholder{color:var(--text-dim)}
+  body.dark-mode .glass-select,body.dark-mode .glass-input{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);color:#e8e6e3}
+  body.dark-mode .glass-select:hover,body.dark-mode .glass-input:hover{background:rgba(255,255,255,.14);border-color:rgba(200,164,92,.4)}
+  body.light-mode .glass-select,body.light-mode .glass-input{background:rgba(255,255,255,.85);border-color:rgba(0,0,0,.08)}
+  /* 调节滑块玻璃化 */
+  .glass-range{appearance:none;-webkit-appearance:none;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--accent),rgba(200,164,92,.3));outline:none;cursor:pointer;flex:1}
+  .glass-range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.25);cursor:pointer}
+  .glass-range::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid var(--accent);cursor:pointer}
+  /* 自定义玻璃下拉（原生 select 弹层无法样式化，用组件替代） */
+  .glass-dd{position:relative;display:inline-block}
+  .glass-dd-trigger{display:flex;align-items:center;gap:6px;padding:6px 14px;background:rgba(255,255,255,.35);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);border:1px solid rgba(255,255,255,.5);border-radius:var(--radius-pill);font-size:12px;color:var(--text);cursor:pointer;font-family:inherit;transition:all .25s ease;box-shadow:0 2px 10px rgba(0,0,0,.05);user-select:none}
+  .glass-dd-trigger:hover{border-color:rgba(200,164,92,.5);background:rgba(255,255,255,.55)}
+  .glass-dd.open .glass-dd-trigger{border-color:rgba(200,164,92,.5);box-shadow:0 0 0 3px var(--accent-glow)}
+  .glass-dd-arrow{font-size:9px;color:var(--text-dim);transition:transform .25s ease}
+  .glass-dd.open .glass-dd-arrow{transform:rotate(180deg)}
+  .glass-dd-menu{position:absolute;top:calc(100% + 6px);left:0;min-width:100%;max-height:320px;overflow-y:auto;background:rgba(255,255,255,.95);backdrop-filter:blur(30px) saturate(1.8);-webkit-backdrop-filter:blur(30px) saturate(1.8);border:1px solid rgba(255,255,255,.75);border-radius:var(--radius-sm);padding:4px;box-shadow:0 12px 40px rgba(0,0,0,.16);opacity:0;visibility:hidden;transform:translateY(-6px);transition:all .2s var(--ease-out);z-index:999}
+  .glass-dd.open .glass-dd-menu{opacity:1;visibility:visible;transform:translateY(0)}
+  .glass-dd-item{padding:7px 14px;font-size:12px;border-radius:8px;cursor:pointer;white-space:nowrap;color:var(--text-secondary);transition:all .15s ease}
+  .glass-dd-item:hover{background:rgba(200,164,92,.14);color:var(--text)}
+  .glass-dd-item.active{background:rgba(200,164,92,.2);color:#a07008;font-weight:700}
+  body.dark-mode .glass-dd-trigger{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);color:#e8e6e3}
+  body.dark-mode .glass-dd-menu{background:rgba(42,42,48,.92);border-color:rgba(255,255,255,.16);box-shadow:0 12px 40px rgba(0,0,0,.4)}
+  body.dark-mode .glass-dd-item{color:rgba(232,230,227,.8)}
+  body.light-mode .glass-dd-trigger{background:rgba(255,255,255,.85);border-color:rgba(0,0,0,.08)}
+  body.light-mode .glass-dd-menu{background:rgba(255,255,255,.97);border-color:rgba(0,0,0,.08)}
+  .empty-state{padding:32px;text-align:center;color:var(--text-dim)}
+  .login-overlay{background:rgba(245,243,238,.92)!important;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+  .login-panel{background:#fff!important;border:1px solid rgba(0,0,0,.06)!important;box-shadow:0 2px 20px rgba(0,0,0,.06)!important}
+  /* ── persona-card 下拉穿模修复：backdrop-filter 建独立层叠上下文，展开下拉时整体抬升 ── */
+  .persona-card{position:relative;transition:transform .3s var(--spring),box-shadow .3s ease,border-color .3s ease}
+  .persona-card:has(.glass-dd.open){z-index:30}
+  /* ── hover 泛光（参考 Nimu Glass UI：hover 时边框提亮 + 环境光晕）── */
+  .order-card:hover,.persona-card:hover{border-color:rgba(200,164,92,.5);box-shadow:0 10px 30px rgba(200,164,92,.16),0 0 0 1px rgba(200,164,92,.10)}
+  .persona-card:hover{transform:translateY(-2px)}
+  .game-btn:hover{box-shadow:0 6px 18px rgba(200,164,92,.18),inset 0 1px 0 rgba(255,255,255,.35)}
+  .game-btn.active{box-shadow:0 6px 20px rgba(232,184,48,.22)}
+  .sub-tab:hover{border-color:rgba(200,164,92,.5);box-shadow:0 4px 14px rgba(200,164,92,.2)}
+  .btn-accept:hover{box-shadow:0 6px 18px rgba(107,149,137,.35),0 0 10px rgba(107,149,137,.22)}
+  .btn-cancel:hover{border-color:rgba(0,0,0,.16);box-shadow:0 4px 12px rgba(0,0,0,.10)}
+  .btn-cancel.danger:hover{border-color:rgba(196,85,77,.45);box-shadow:0 4px 12px rgba(196,85,77,.2)}
+  .chip:hover{transform:translateY(-1px);box-shadow:0 2px 10px rgba(200,164,92,.25)}
+  .glass-dd-trigger:hover{box-shadow:0 4px 14px rgba(200,164,92,.2)}
+  .status-pill:hover{border-color:rgba(255,255,255,.6);box-shadow:0 2px 10px rgba(200,164,92,.16)}
+  .row-item:hover{border-color:rgba(200,164,92,.35);box-shadow:0 2px 10px rgba(200,164,92,.10)}
+  .glass-select:hover,.glass-input:hover{box-shadow:0 4px 14px rgba(200,164,92,.16)}
+  .section-header-icon{transition:transform .25s var(--spring),box-shadow .3s ease}
+  .section-header-icon:hover{transform:scale(1.06);box-shadow:0 4px 14px rgba(200,164,92,.18)}
+  .toast{top:80px}
+</style>
+</head>
+<body>
+
+<div class="login-overlay" id="login" style="display:none">
+  <div class="login-panel">
+    <div class="login-icon">🐳</div>
+    <h2>NimuQDock-dsh</h2>
+    <div class="muted" style="margin-bottom:20px">输入控制台访问令牌（见桥接启动日志）</div>
+    <div class="login-field">
+      <span class="field-icon">🔑</span>
+      <input id="tokenInput" type="text" placeholder="粘贴完整 token" autocomplete="off">
+    </div>
+    <button class="login-btn" onclick="login()">进入控制台</button>
+    <div class="login-hint">令牌在启动日志「控制台已启动：…（token: xxx…）」中</div>
+  </div>
+</div>
+
+<div class="app-container" id="app" style="display:none">
+  <div class="topbar">
+    <div class="topbar-left">
+      <span class="topbar-logo">🐳 NimuQDock-dsh</span>
+    </div>
+    <div class="topbar-right" style="display:flex;align-items:center;gap:10px">
+      <span class="status-pill mode" id="bMode">模式 -</span>
+      <span class="status-pill"><span class="status-dot" id="dDsh"></span><span id="bDsh">DSH -</span></span>
+      <span class="status-pill"><span class="status-dot" id="dNap"></span><span id="bNap">NapCat -</span></span>
+      <button class="icon-btn" onclick="cycleTheme()" title="切换主题">🎨</button>
+    </div>
+  </div>
+  <div class="main-layout">
+    <aside class="sidebar">
+      <button class="game-btn active" data-view="overview" onclick="showView('overview')">📊 概览</button>
+      <button class="game-btn" data-view="sessions" onclick="showView('sessions')">💬 会话与记忆</button>
+      <button class="game-btn" data-view="persona" onclick="showView('persona')">🧠 人格</button>
+      <button class="game-btn" data-view="remote" onclick="showView('remote')">🚀 远程指令</button>
+      <button class="game-btn" data-view="config" onclick="showView('config')">⚙️ 配置</button>
+    </aside>
+    <main class="main-content">
+      <!-- 概览 -->
+      <div id="view-overview">
+        <div class="section-header">
+          <div class="section-header-icon">📊</div>
+          <div><div class="section-title">概览</div><div class="section-subtitle">桥接运行状态与基本控制</div></div>
+        </div>
+        <div class="cards">
+          <div class="order-card">
+            <div class="card-title">运行状态</div>
+            <div class="kv" id="statusKV"></div>
+          </div>
+          <div class="order-card">
+            <div class="card-title">运行模式</div>
+            <div class="btn-group" id="modeBtns"></div>
+            <div class="muted" style="margin-top:10px">chat = 文本自动转发 · agent = 仿真群友（人格引擎）</div>
+          </div>
+          <div class="order-card">
+            <div class="card-title">人格 / 角色</div>
+            <div class="muted" style="margin-bottom:6px">当前角色：<b id="curRole">-</b>（点击下方人格卡切换，✕ 清除）</div>
+            <div id="roleChips"></div>
+          </div>
+          <div class="order-card">
+            <div class="card-title">静默</div>
+            <div class="row-item" style="margin-bottom:0">
+              <span>群友消息静默（仅管理员可对话）</span>
+              <div class="switch" id="silentSwitch" onclick="toggleSilent()"></div>
+            </div>
+          </div>
+        </div>
+        <div class="cards">
+          <div class="order-card" style="grid-column:1/-1">
+            <div class="card-title">活动日志（QQ 消息收发实时记录）</div>
+            <pre class="log-area" id="log" style="max-height:280px"></pre>
+          </div>
+        </div>
+      </div>
+      <!-- 会话与记忆（子 tab：会话 / 记忆） -->
+      <div id="view-sessions" class="hidden-view">
+        <div class="section-header">
+          <div class="section-header-icon">💬</div>
+          <div><div class="section-title">会话与记忆</div><div class="section-subtitle">QQ 会话 ↔ DSH 会话映射 · 长期记忆 / 群话题 / 会话历史</div></div>
+        </div>
+        <div class="sub-tabs">
+          <button class="sub-tab active" data-sub="sessions" onclick="showSub('sessions','sessions')">💬 会话</button>
+          <button class="sub-tab" data-sub="memory" onclick="showSub('sessions','memory')">📚 记忆</button>
+        </div>
+        <div id="sub-sessions" class="sub-panel">
+          <div id="sessionList"></div>
+        </div>
+        <div id="sub-memory" class="sub-panel hidden-view">
+          <div id="memoryList"></div>
+        </div>
+      </div>
+      <!-- 人格（子 tab：状态 / 人格卡） -->
+      <div id="view-persona" class="hidden-view">
+        <div class="section-header">
+          <div class="section-header-icon">🧠</div>
+          <div><div class="section-title">人格</div><div class="section-subtitle">每个会话的心情 / 精力 / 在场状态 · 人格卡（.yaml）管理</div></div>
+        </div>
+        <div class="sub-tabs">
+          <button class="sub-tab active" data-sub="state" onclick="showSub('persona','state')">🧠 状态</button>
+          <button class="sub-tab" data-sub="cards" onclick="showSub('persona','cards')">🎭 人格卡</button>
+        </div>
+        <div id="sub-state" class="sub-panel">
+          <div id="personaStates"></div>
+        </div>
+        <div id="sub-cards" class="sub-panel hidden-view">
+          <div class="cards">
+            <div class="order-card" style="grid-column:1/-1">
+              <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+                <span>人格卡（roles/*.yaml）</span>
+                <button class="btn-accept" onclick="newRoleCard('yaml')">＋ 新建人格卡</button>
+              </div>
+              <div id="roleCardList"></div>
+            </div>
+          </div>
+          <div id="roleEditor" style="display:none"></div>
+        </div>
+      </div>
+      <!-- 远程指令 -->
+      <div id="view-remote" class="hidden-view">
+        <div class="section-header">
+          <div class="section-header-icon">🚀</div>
+          <div><div class="section-title">远程指令</div><div class="section-subtitle">在独立完整工具会话里执行指令（不进 QQ），结果回显在此处</div></div>
+        </div>
+        <div class="cards">
+          <div class="order-card" style="grid-column:1/-1">
+            <div class="card-title">工作区 / 会话</div>
+            <div class="muted" style="margin-bottom:8px">选择远程指令运行的工作区与会话；可新建工作区或会话（切换会话会归档旧会话）。</div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+              <label class="muted" style="white-space:nowrap">工作区</label>
+              <div class="glass-dd" data-onpick="pickRemoteWs" id="remoteWsDD" style="min-width:200px">
+                <button class="glass-dd-trigger">加载中… <span class="glass-dd-arrow">▼</span></button>
+                <div class="glass-dd-menu" id="remoteWsMenu"></div>
+              </div>
+              <button class="btn-accept" onclick="newRemoteWs()">＋ 新建工作区</button>
+              <label class="muted" style="white-space:nowrap">会话</label>
+              <div class="glass-dd" data-onpick="pickRemoteSess" id="remoteSessDD" style="min-width:200px">
+                <button class="glass-dd-trigger">加载中… <span class="glass-dd-arrow">▼</span></button>
+                <div class="glass-dd-menu" id="remoteSessMenu"></div>
+              </div>
+              <button class="btn-accept" onclick="newRemoteSession()">＋ 新建会话</button>
+            </div>
+            <div class="muted" id="remoteEnvStatus" style="margin-top:8px"></div>
+          </div>
+          <div class="order-card" style="grid-column:1/-1">
+            <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+              <span>💬 对话记录（当前会话）</span>
+              <span><button class="btn-cancel" onclick="resetRemote()">清空会话上下文</button></span>
+            </div>
+            <div id="remoteChat" style="max-height:400px;min-height:200px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding:6px 4px;background:rgba(255,255,255,.25);border-radius:10px"></div>
+          </div>
+          <div class="order-card" style="grid-column:1/-1">
+            <div class="card-title">指令</div>
+            <textarea id="remoteCmd" class="glass-input" placeholder="输入指令，回车执行（Shift+Enter 换行）：例如「列出当前目录文件」「写一段代码并运行」" style="width:100%;height:72px;font-family:ui-monospace,Consolas,monospace;font-size:13px;line-height:1.6;resize:vertical"></textarea>
+            <div style="display:flex;gap:10px;margin-top:10px;align-items:center">
+              <button class="btn-accept" onclick="remoteExec()">▶ 执行</button>
+              <span class="muted">超时 <select id="remoteTimeout" class="glass-select"><option value="60000">1 分钟</option><option value="180000" selected>3 分钟</option><option value="300000">5 分钟</option><option value="600000">10 分钟</option></select></span>
+            </div>
+          </div>
+          <div class="order-card" style="grid-column:1/-1">
+            <div class="card-title">执行结果</div>
+            <div id="remoteResult" style="font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.7;white-space:pre-wrap;word-break:break-all;max-height:360px;overflow-y:auto"></div>
+          </div>
+        </div>
+      </div>
+      <!-- 配置 -->
+      <div id="view-config" class="hidden-view">
+        <div class="section-header">
+          <div class="section-header-icon">⚙️</div>
+          <div><div class="section-title">配置</div><div class="section-subtitle">白名单 / 社交参数（保存即热生效）</div></div>
+        </div>
+        <div class="cards">
+          <div class="order-card">
+            <div class="card-title">模型与思考模式（DSH）</div>
+            <div class="muted" style="margin-bottom:10px">选择接入 QQ 的 agent 使用的模型与推理强度；保存后对新建会话生效，点「应用到现有会话」立即切换。</div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+              <label class="muted" style="white-space:nowrap">模型</label>
+              <div class="glass-dd" data-onpick="pickModel" id="modelDD" style="min-width:240px">
+                <button class="glass-dd-trigger">加载中… <span class="glass-dd-arrow">▼</span></button>
+                <div class="glass-dd-menu" id="modelMenu"></div>
+              </div>
+              <label class="muted" style="white-space:nowrap">思考模式</label>
+              <div class="glass-dd" data-onpick="pickEffort" id="effortDD" style="min-width:150px">
+                <button class="glass-dd-trigger">（模型默认） <span class="glass-dd-arrow">▼</span></button>
+                <div class="glass-dd-menu" id="effortMenu"></div>
+              </div>
+            </div>
+            <div class="muted" id="modelDesc" style="margin-top:8px"></div>
+            <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;align-items:center">
+              <button class="btn-accept" onclick="saveModelConfig()">保存（作用于新会话）</button>
+              <button class="btn-accept" onclick="applyModelAll()">应用到现有会话</button>
+              <span class="muted" id="modelStatus"></span>
+            </div>
+          </div>
+          <div class="order-card">
+            <div class="card-title">白名单</div>
+            <div id="allowlistBox"></div>
+          </div>
+          <div class="order-card">
+            <div class="card-title">社交参数（agent 模式）</div>
+            <div id="socialForm"></div>
+            <button class="btn-accept" style="margin-top:10px" onclick="saveSocial()">保存参数</button>
+          </div>
+          <div class="order-card" style="grid-column:1/-1">
+            <div class="card-title">QQ 管理</div>
+            <div class="card-title" style="margin-top:4px">群列表（点击切换白名单）</div>
+            <div id="groupList"></div>
+            <div class="card-title" style="margin-top:14px">发测试消息</div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+              <div class="glass-dd" data-onpick="setSendChannel">
+                <button class="glass-dd-trigger">私聊 <span class="glass-dd-arrow">▼</span></button>
+                <div class="glass-dd-menu">
+                  <div class="glass-dd-item active" data-v="private">私聊</div>
+                  <div class="glass-dd-item" data-v="group">群聊</div>
+                </div>
+              </div>
+              <input id="sendId" class="glass-input" placeholder="QQ 号 / 群号" style="width:170px">
+              <input id="sendText" class="glass-input" placeholder="消息内容" style="flex:1;min-width:200px">
+              <button class="btn-accept" onclick="sendTestMsg()">发送</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+<div class="toast" id="toast" style="display:none"></div>
+
+<script>
+let TOKEN = localStorage.getItem('napcat_token') || '';
+const MODES = ['chat', 'agent'];
+
+// URL 带 ?token= 时（启动自动打开控制台的场景）：直接采用并记住，随后清掉地址栏里的 token
+const urlToken = new URLSearchParams(location.search).get('token');
+if (urlToken) {
+  TOKEN = urlToken;
+  localStorage.setItem('napcat_token', TOKEN);
+  try { history.replaceState(null, '', location.pathname); } catch {}
+}
+
+// ── 输出安全：任何动态内容进 HTML/属性前必须过这两个函数（防 QQ 内容存储型 XSS） ──
+/** HTML 转义（用于 innerHTML 文本节点与双引号属性）。 */
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+/** 放入单引号 JS 字符串字面量（如 onclick="fn('…')"）：先 JS 转义再 HTML 属性转义。 */
+function escJs(s) {
+  return esc(String(s ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/[\r\n]+/g, ' '));
+}
+
+// ── 主题（三主题循环：glass → light → dark） ──
+var theme = localStorage.getItem('ysti_theme') || 'glass';
+function applyTheme(t) {
+  document.body.className = t === 'light' ? 'light-mode' : t === 'dark' ? 'dark-mode' : '';
+  localStorage.setItem('ysti_theme', t);
+  theme = t;
+}
+function cycleTheme() { applyTheme(theme === 'glass' ? 'light' : theme === 'light' ? 'dark' : 'glass'); }
+applyTheme(theme);
+
+// ── API ──
+async function api(path, method = 'GET', body = null) {
+  const res = await fetch(path, {
+    method,
+    headers: { 'content-type': 'application/json', ...(TOKEN ? { authorization: 'Bearer ' + TOKEN } : {}) },
+    body: body ? JSON.stringify(body) : null,
+  });
+  if (res.status === 401) { showLogin(); throw new Error('unauthorized'); }
+  return res.json();
+}
+
+// ── 视图切换 ──
+function showView(name) {
+  document.querySelectorAll('.main-content > div').forEach((el) => el.classList.add('hidden-view'));
+  document.getElementById('view-' + name).classList.remove('hidden-view');
+  document.querySelectorAll('.game-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
+  if (name === 'overview') refreshLog();
+  if (name === 'sessions') showSub('sessions', 'sessions');
+  if (name === 'persona') showSub('persona', 'state');
+  if (name === 'remote') { refreshRemoteEnv(); }
+  if (name === 'config') { refreshAllowlist(); refreshSocialForm(); refreshModelConfig(); refreshGroups(); }
+}
+
+/** 合并视图内的子 tab 切换（会话/记忆、人格状态/人格卡）。 */
+function showSub(parent, sub) {
+  document.querySelectorAll('#view-' + parent + ' .sub-tab').forEach((b) => b.classList.toggle('active', b.dataset.sub === sub));
+  document.querySelectorAll('#view-' + parent + ' .sub-panel').forEach((el) => el.classList.toggle('hidden-view', el.id !== 'sub-' + sub));
+  if (parent === 'sessions') {
+    if (sub === 'sessions') refreshSessions();
+    else refreshMemory();
+  }
+  if (parent === 'persona') {
+    if (sub === 'state') refreshPersona();
+    else refreshRoleCards();
+  }
+}
+
+// ── 人格卡管理（统一 .yaml） ──
+async function refreshRoleCards() {
+  try {
+    const r = await api('/api/roles');
+    const yaml = r.personas || [];
+    const item = (n) => '<div class="row-item"><span><b>' + esc(n) + '</b> <span class="muted">.yaml</span></span>' +
+      '<span><button class="btn-accept" onclick="openRoleEditor(\'yaml\',\'' + escJs(n) + '\')">编辑</button> ' +
+      '<button class="btn-cancel danger" onclick="deleteRoleCard(\'yaml\',\'' + escJs(n) + '\')">删除</button></span></div>';
+    document.getElementById('roleCardList').innerHTML = yaml.length ? yaml.map(item).join('') : '<div class="empty-state">暂无人格卡（点右上角新建）</div>';
+  } catch (e) {}
+}
+function newRoleCard() {
+  openRoleEditor('yaml', '');
+}
+async function openRoleEditor(type, name) {
+  let content = '';
+  if (name) {
+    const r = await api('/api/role-card?type=yaml&name=' + encodeURIComponent(name));
+    if (r.content !== undefined) content = r.content;
+  } else {
+    content = '# 人格卡：新人格\nname: 新人格\naliases: [新人格]\nprompt: |\n  # 你是谁\n  描述角色身份与性格...\n\n  # 说话方式\n  回复风格与铁律...\n\n  # 回复示例\n  群友：\n  你：\ninterests: []\nproactiveness: 0.35\nmood:\n  initial: 0.5\n  decay_per_hour: 0.02\nenergy:\n  initial: 1.0\n  cost_per_reply: 0.15\n  recharge_per_hour: 0.3\n  active_floor: 0.4\nrelationship:\n  default: 0.0\n  growth_per_conversation: 0.02\n  familiar_threshold: 0.25\nspeech:\n  max_len: 40\n  emoji_rate: 0.3\n  style_note: 短句、口语、偶尔玩梗\n';
+  }
+  const el = document.getElementById('roleEditor');
+  el.style.display = 'block';
+  el.innerHTML = '<div class="order-card">' +
+    '<div class="card-title">编辑人格卡</div>' +
+    '<div style="display:flex;gap:8px;margin-bottom:8px;align-items:center">' +
+    '<input id="rcName" class="glass-input" placeholder="名称（不含 .yaml）" value="' + esc(name || '') + '" style="width:220px">' +
+    '<span class="muted">.yaml</span>' +
+    '<button class="btn-accept" onclick="saveRoleCard(\'yaml\')">保存</button> ' +
+    '<button class="btn-cancel" onclick="document.getElementById(\'roleEditor\').style.display=\'none\'">取消</button></div>' +
+    '<textarea id="rcContent" class="glass-input" style="width:100%;height:320px;font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.6;resize:vertical">' +
+    content.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</textarea>' +
+    '<div class="muted" style="margin-top:6px">prompt 字段 = 人设文本（群聊注入）；traits/mood/energy/speech = 人格引擎参数。字段说明见 docs/PERSONA_ENGINE.md §3</div>' +
+    '</div>';
+  el.scrollIntoView({ behavior: 'smooth' });
+}
+async function saveRoleCard(type) {
+  const name = document.getElementById('rcName').value.trim();
+  const content = document.getElementById('rcContent').value;
+  if (!name) { toast('请填写名称'); return; }
+  const r = await api('/api/role-card', 'POST', { type, name, content });
+  if (r.ok) { toast('已保存「' + name + '」'); document.getElementById('roleEditor').style.display = 'none'; refreshRoleCards(); refreshRoles(); }
+  else toast('保存失败：' + (r.error || ''));
+}
+async function deleteRoleCard(type, name) {
+  if (!confirm('删除 ' + name + '.' + type + '？')) return;
+  const r = await api('/api/role-card/delete', 'POST', { type, name });
+  if (r.ok) { toast('已删除'); refreshRoleCards(); refreshRoles(); }
+}
+
+// ── QQ 管理 ──
+async function refreshGroups() {
+  try {
+    const r = await api('/api/groups');
+    const el = document.getElementById('groupList');
+    el.innerHTML = r.groups?.length
+      ? r.groups.map((g) => '<div class="row-item">' +
+          '<span><b>' + esc(g.group_name) + '</b> <span class="muted">(' + esc(g.group_id) + ' · ' + esc(g.member_count) + '人)</span></span>' +
+          '<span class="chip' + (g.allowed ? ' cur' : '') + '" onclick="toggleGroupAllow(\'' + escJs(g.group_id) + '\')">' + (g.allowed ? '✅ 白名单' : '⛔ 未授权') + '</span>' +
+          '</div>').join('')
+      : '<div class="empty-state">机器人不在任何群里（或无权限读取群列表）</div>';
+  } catch (e) {}
+}
+async function toggleGroupAllow(id) {
+  const r = await api('/api/allowlist', 'GET');
+  const inAllow = (r.allow?.groups ?? []).includes(id);
+  const res = await api('/api/allowlist', 'POST', { scope: 'allow', channel: 'group', id, action: inAllow ? 'remove' : 'add' });
+  if (res.ok) { toast(inAllow ? '已移出白名单' : '已加入白名单'); refreshGroups(); refreshAllowlist(); }
+}
+async function sendTestMsg() {
+  const channel = sendChannel;
+  const id = document.getElementById('sendId').value.trim();
+  const message = document.getElementById('sendText').value.trim();
+  if (!id || !message) { toast('请填 QQ 号和消息'); return; }
+  const r = await api('/api/send', 'POST', { channel, id, message });
+  if (r.ok) toast('已发送（message_id ' + r.message_id + '）');
+  else toast('发送失败：' + (r.error || ''));
+}
+
+// ── 记忆管理 ──
+async function refreshMemory() {
+  try {
+    const s = await api('/api/sessions');
+    const keys = Object.keys(s.sessions ?? {});
+    const el = document.getElementById('memoryList');
+    if (!keys.length) { el.innerHTML = '<div class="empty-state">暂无会话</div>'; return; }
+    const html = [];
+    for (const key of keys) {
+      const m = await api('/api/memory?key=' + encodeURIComponent(key));
+      const hist = await api('/api/session-history?key=' + encodeURIComponent(key));
+      html.push('<div class="order-card" style="margin-bottom:12px">');
+      html.push('<div class="p-head"><span class="p-name">' + esc(key) + '</span>' +
+        '<button class="btn-accept" onclick="wakeAgent(\'' + escJs(key) + '\')">手动唤醒</button></div>');
+      html.push('<div class="card-title" style="margin-top:10px">群话题</div>');
+      html.push('<div>' + (m.topics?.length ? m.topics.map((t) => '<span class="chip">' + esc(t) + '</span>').join('') : '<span class="muted">暂无</span>') + '</div>');
+      html.push('<div class="card-title" style="margin-top:10px">长期记忆（' + (m.entries?.length ?? 0) + ' 条）</div>');
+      html.push('<div>' + (m.entries?.length
+        ? m.entries.map((e) => '<div class="row-item"><span>' + esc(e.text) + ' <span class="muted">[' + esc(e.type) + (e.target ? ' →' + esc(e.target) : '') + ']</span></span><button class="btn-cancel danger" onclick="removeMemory(\'' + escJs(key) + '\',\'' + escJs(e.id) + '\')">删</button></div>').join('')
+        : '<span class="muted">暂无记忆</span>') + '</div>');
+      html.push('<div class="card-title" style="margin-top:10px">最近对话</div>');
+      html.push('<div>' + (hist.messages?.length
+        ? hist.messages.slice(-5).map((msg) => '<div class="muted" style="margin:2px 0"><b>' + (msg.role === 'user' ? '👤' : '🤖') + '</b> ' + esc(String(msg.text ?? '').replace(/\n/g, ' ')) + '</div>').join('')
+        : '<span class="muted">暂无</span>') + '</div>');
+      html.push('</div>');
+    }
+    el.innerHTML = html.join('');
+  } catch (e) {}
+}
+async function removeMemory(key, id) {
+  const r = await api('/api/memory/remove', 'POST', { key, id });
+  if (r.ok) { toast('已删除'); refreshMemory(); }
+}
+async function wakeAgent(key) {
+  const r = await api('/api/agent/wake', 'POST', { key });
+  if (r.ok) toast('已触发唤醒投递');
+}
+
+// ── 配置 ──
+async function refreshAllowlist() {
+  try {
+    const r = await api('/api/allowlist');
+    const rows = [];
+    const fmt = (label, channel, list) => list.map((id) => '<div class="row-item"><span>' + label + ' <b>' + esc(id) + '</b></span><button class="btn-cancel danger" onclick="allowlistOp(\'' + channel + '\',\'' + escJs(id) + '\',\'remove\')">移除</button></div>').join('');
+    rows.push(fmt('私聊白名单', 'private', r.allow?.private ?? []));
+    rows.push(fmt('群白名单', 'group', r.allow?.groups ?? []));
+    rows.push(fmt('私聊黑名单', 'private', r.deny?.private ?? []));
+    rows.push(fmt('群黑名单', 'group', r.deny?.groups ?? []));
+    rows.push('<div style="display:flex;gap:8px;margin-top:10px;align-items:center">' +
+      '<input id="wlInput" class="glass-input" placeholder="QQ 号 / 群号" style="flex:1">' +
+      '<div class="glass-dd" data-onpick="setWlChannel">' +
+      '<button class="glass-dd-trigger">私聊 <span class="glass-dd-arrow">▼</span></button>' +
+      '<div class="glass-dd-menu"><div class="glass-dd-item active" data-v="private">私聊</div><div class="glass-dd-item" data-v="group">群</div></div>' +
+      '</div>' +
+      '<button class="btn-accept" onclick="allowlistAdd()">加入白名单</button></div>');
+    document.getElementById('allowlistBox').innerHTML = rows.join('');
+  } catch (e) {}
+}
+async function allowlistOp(channel, id, action) {
+  const r = await api('/api/allowlist', 'POST', { scope: 'allow', channel, id, action });
+  if (r.ok) { toast('已更新'); refreshAllowlist(); refreshGroups(); }
+}
+async function allowlistAdd() {
+  const id = document.getElementById('wlInput').value.trim();
+  const channel = wlChannel;
+  if (!id) return;
+  const r = await api('/api/allowlist', 'POST', { scope: 'allow', channel, id, action: 'add' });
+  if (r.ok) { toast('已加入白名单'); refreshAllowlist(); }
+}
+async function refreshSocialForm() {
+  try {
+    const r = await api('/api/config');
+    const e = r.social?.engagement ?? {};
+    const hb = r.social?.heartbeat ?? {};
+    const num = (v) => '<input class="sf glass-input" data-k="' + v[0] + '" type="number" step="0.1" value="' + esc(v[1] ?? '') + '" style="width:80px">';
+    const row = (label, input) => '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0"><span class="muted">' + label + '</span>' + input + '</div>';
+    const form = [
+      row('唤醒阈值 threshold', num(['threshold', e.threshold])),
+      row('点名权重 wAttention', num(['wAttention', e.wAttention])),
+      row('话题权重 wInterest', num(['wInterest', e.wInterest])),
+      row('精力权重 wEnergy', num(['wEnergy', e.wEnergy])),
+      row('心情权重 wMood', num(['wMood', e.wMood])),
+      row('随机扰动 wNoise', num(['wNoise', e.wNoise])),
+      row('冷却(ms) cooldownMs', num(['cooldownMs', e.cooldownMs])),
+      row('心跳概率 heartbeat.probability', num(['hb_probability', hb.probability])),
+      row('心跳最小间隔(ms)', num(['hb_min', hb.minIntervalMs])),
+      row('心跳最大间隔(ms)', num(['hb_max', hb.maxIntervalMs])),
+      row('记忆条数上限', num(['mem_max', r.social?.memory?.maxEntries])),
+      row('记忆注入条数', num(['mem_inject', r.social?.memory?.injectMax])),
+    ];
+    document.getElementById('socialForm').innerHTML = form.join('');
+  } catch (e) {}
+}
+async function saveSocial() {
+  const get = (k) => { const el = document.querySelector('.sf[data-k="' + k + '"]'); return el ? Number(el.value) : undefined; };
+  const body = {
+    social: {
+      engagement: {
+        threshold: get('threshold'), wAttention: get('wAttention'), wInterest: get('wInterest'),
+        wEnergy: get('wEnergy'), wMood: get('wMood'), wNoise: get('wNoise'), cooldownMs: get('cooldownMs'),
+      },
+      heartbeat: { probability: get('hb_probability'), minIntervalMs: get('hb_min'), maxIntervalMs: get('hb_max') },
+      memory: { maxEntries: get('mem_max'), injectMax: get('mem_inject') },
+    },
+  };
+  const r = await api('/api/config', 'POST', body);
+  if (r.ok) toast('参数已保存并热生效');
+}
+
+// ── 模型与思考模式（DSH） ──
+let modelCatalog = [];       // /api/models 拍平的模型列表
+let currentModelConfig = { provider: '', model: '', reasoningEffort: '' };
+let curModelId = '';         // 当前选中的模型 id（玻璃下拉选中态）
+let curEffortId = '';        // 当前选中的思考模式（'' = 模型默认）
+
+const EFFORT_LABEL = { off: 'Off 关闭', low: 'Low 低', high: 'High 高', max: 'Max 最高' };
+
+function modelLabel(x) {
+  return (x.providerName ? x.providerName + ' · ' : '') + x.name;
+}
+
+/** 渲染模型下拉（菜单 + trigger 文本），并联动刷新思考模式下拉。 */
+function renderModelDD() {
+  const menu = document.getElementById('modelMenu');
+  menu.innerHTML = modelCatalog.map((x) =>
+    '<div class="glass-dd-item' + (x.id === curModelId ? ' active' : '') + '" data-v="' + esc(x.id) + '">' +
+    esc(modelLabel(x)) + '</div>').join('');
+  const entry = modelCatalog.find((x) => x.id === curModelId);
+  const label = entry ? modelLabel(entry) : (curModelId || '（未选择）');
+  document.querySelector('#modelDD .glass-dd-trigger').innerHTML =
+    esc(label) + ' <span class="glass-dd-arrow">▼</span>';
+  renderEffortDD();
+}
+
+/** 渲染思考模式下拉（菜单 + trigger 文本）。 */
+function renderEffortDD() {
+  const menu = document.getElementById('effortMenu');
+  const entry = modelCatalog.find((x) => x.id === curModelId);
+  const effortIds = entry?.efforts?.length ? entry.efforts.map((e) => e.id) : ['off', 'low', 'high', 'max'];
+  const defaultLabel = entry?.defaultEffort ? (EFFORT_LABEL[entry.defaultEffort] || entry.defaultEffort) : '';
+  let html = '<div class="glass-dd-item' + (!curEffortId ? ' active' : '') + '" data-v="">（模型默认' +
+    (defaultLabel ? '：' + esc(defaultLabel) : '') + '）</div>';
+  html += effortIds.map((e) =>
+    '<div class="glass-dd-item' + (e === curEffortId ? ' active' : '') + '" data-v="' + esc(e) + '">' +
+    (EFFORT_LABEL[e] || esc(e)) + '</div>').join('');
+  menu.innerHTML = html;
+  const label = curEffortId ? (EFFORT_LABEL[curEffortId] || curEffortId) : '（模型默认' + (defaultLabel ? '：' + defaultLabel : '') + '）';
+  document.querySelector('#effortDD .glass-dd-trigger').innerHTML =
+    esc(label) + ' <span class="glass-dd-arrow">▼</span>';
+}
+
+/** 玻璃下拉回调：选择模型（切换后思考模式重置为该模型默认）。 */
+function pickModel(id) {
+  curModelId = String(id ?? '');
+  curEffortId = '';
+  renderModelDD();
+}
+
+/** 玻璃下拉回调：选择思考模式（'' = 模型默认）。 */
+function pickEffort(id) {
+  curEffortId = String(id ?? '');
+}
+
+async function refreshModelConfig() {
+  try {
+    const [c, m] = await Promise.all([api('/api/config'), api('/api/models')]);
+    currentModelConfig = { provider: c.dsh?.provider ?? '', model: c.dsh?.model ?? '', reasoningEffort: c.dsh?.reasoningEffort ?? '' };
+    modelCatalog = Array.isArray(m.models) ? m.models : [];
+    // 模型下拉：目录模型 + 当前配置值（若不在目录中，保留以便手动输入回显）
+    const ids = new Set(modelCatalog.map((x) => x.id));
+    if (currentModelConfig.model && !ids.has(currentModelConfig.model)) {
+      modelCatalog = [{ id: currentModelConfig.model, name: currentModelConfig.model, provider: currentModelConfig.provider, providerName: currentModelConfig.provider, efforts: [], defaultEffort: '' }, ...modelCatalog];
+    }
+    curModelId = currentModelConfig.model;
+    curEffortId = currentModelConfig.reasoningEffort || '';
+    renderModelDD();
+    document.getElementById('modelDesc').textContent =
+      (m.error ? '⚠️ 模型目录加载失败：' + m.error : '') +
+      (modelCatalog.length ? '共 ' + modelCatalog.length + ' 个可用模型（来自 DSH llm.models）' : '');
+  } catch (e) {}
+}
+
+async function saveModelConfig() {
+  const model = curModelId;
+  const reasoningEffort = curEffortId;
+  const entry = modelCatalog.find((x) => x.id === model);
+  const body = { dsh: { model, reasoningEffort, provider: entry?.provider ?? currentModelConfig.provider } };
+  const r = await api('/api/config', 'POST', body);
+  document.getElementById('modelStatus').textContent = r.ok
+    ? '✅ 已保存：' + model + (reasoningEffort ? ' · ' + reasoningEffort : '（模型默认）') + '，新会话生效'
+    : '❌ 保存失败：' + (r.error || '');
+  if (r.ok) toast('模型配置已保存');
+}
+
+async function applyModelAll() {
+  const btn = document.querySelector('#view-config .btn-accept[onclick="applyModelAll()"]');
+  if (btn) { btn.disabled = true; btn.textContent = '应用中…'; }
+  document.getElementById('modelStatus').textContent = '';
+  const r = await api('/api/model/apply', 'POST', {});
+  document.getElementById('modelStatus').textContent = r.ok
+    ? '✅ 已应用到 ' + r.applied + '/' + r.total + ' 个会话' + (r.failed?.length ? '；失败 ' + r.failed.length + ' 个（' + r.failed.map((f) => f.key).join(', ') + '）' : '')
+    : '❌ 应用失败：' + (r.error || '');
+  if (btn) { btn.disabled = false; btn.textContent = '应用到现有会话'; }
+}
+
+// ── 自定义玻璃下拉（事件委托，防动态重建/双重触发） ──
+let sendChannel = 'private';
+let wlChannel = 'private';
+function setSendChannel(v) { sendChannel = v; }
+function setWlChannel(v) { wlChannel = v; }
+function adjustPersonaPresence(key, v) { adjustPersona(key, 'presence', v); }
+document.addEventListener('click', (e) => {
+  const trigger = e.target.closest('.glass-dd-trigger');
+  const item = e.target.closest('.glass-dd-item');
+  if (trigger) {
+    const dd = trigger.closest('.glass-dd');
+    e.stopPropagation();
+    document.querySelectorAll('.glass-dd.open').forEach((el) => { if (el !== dd) el.classList.remove('open'); });
+    dd.classList.toggle('open');
+    return;
+  }
+  if (item) {
+    const dd = item.closest('.glass-dd');
+    const val = item.dataset.v;
+    dd.querySelectorAll('.glass-dd-item').forEach((i) => i.classList.toggle('active', i === item));
+    const t = dd.querySelector('.glass-dd-trigger');
+    const label = item.childNodes[0]?.textContent || item.textContent || '';
+    // 经 textContent 取出的已是"解码后原文"，必须再 esc 才能进 innerHTML（防下拉 XSS）
+    t.innerHTML = esc(label) + ' <span class="glass-dd-arrow">▼</span>';
+    dd.classList.remove('open');
+    const cb = dd.dataset.onpick;
+    const key = dd.dataset.key;
+    if (cb && typeof window[cb] === 'function') { if (key !== undefined) window[cb](key, val); else window[cb](val); }
+    return;
+  }
+  if (!e.target.closest('.glass-dd')) {
+    document.querySelectorAll('.glass-dd.open').forEach((el) => el.classList.remove('open'));
+  }
+});
+
+// ── 远程指令 ──
+let remoteWsList = [];      // 工作区列表
+let remoteSessList = [];    // 当前工作区会话列表
+let curRemoteWs = '';       // 当前选择的工作区 id
+let curRemoteSess = '';     // 当前选择的会话 id
+
+function renderRemoteWsDD() {
+  const menu = document.getElementById('remoteWsMenu');
+  menu.innerHTML = '<div class="glass-dd-item' + (!curRemoteWs ? ' active' : '') + '" data-v="">（全部工作区）</div>' +
+    remoteWsList.map((w) =>
+      '<div class="glass-dd-item' + (w.id === curRemoteWs ? ' active' : '') + '" data-v="' + esc(w.id) + '">' +
+      esc((w.title || '(未命名)') + (w.sessionCount ? '（' + w.sessionCount + ' 会话）' : '')) + '</div>').join('');
+  const cur = remoteWsList.find((w) => w.id === curRemoteWs);
+  document.querySelector('#remoteWsDD .glass-dd-trigger').innerHTML =
+    esc(cur ? cur.title : '（全部工作区）') + ' <span class="glass-dd-arrow">▼</span>';
+}
+
+/** 按当前工作区加载会话列表（空=全部工作区）。 */
+async function loadRemoteSessions() {
+  const wsParam = curRemoteWs ? '?workspaceId=' + encodeURIComponent(curRemoteWs) : '';
+  const s = await api('/api/remote/sessions' + wsParam);
+  remoteSessList = Array.isArray(s.sessions) ? s.sessions : [];
+  // 若当前选中的会话不在新列表里（切了工作区），清空选择
+  if (curRemoteSess && !remoteSessList.some((x) => x.sessionId === curRemoteSess)) {
+    curRemoteSess = '';
+    await api('/api/remote/select', 'POST', { sessionId: '' });
+  }
+  renderRemoteSessDD();
+}
+
+function renderRemoteSessDD() {
+  const menu = document.getElementById('remoteSessMenu');
+  const items = remoteSessList.map((s) => {
+    const t = new Date(s.updatedAt * 1000);
+    const ts = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+    const wsTag = s.workspaceTitle ? '[' + esc(s.workspaceTitle) + '] ' : '';
+    return '<div class="glass-dd-item' + (s.sessionId === curRemoteSess ? ' active' : '') + '" data-v="' + esc(s.sessionId) + '">' +
+      esc(wsTag + (s.running ? '⏳ ' : '') + s.sessionId.slice(0, 10) + ' ' + ts) + '</div>';
+  }).join('');
+  menu.innerHTML = items || '<div class="glass-dd-item" data-v="">（无已对话会话）</div>';
+  document.querySelector('#remoteSessDD .glass-dd-trigger').innerHTML =
+    esc(curRemoteSess ? '会话 ' + curRemoteSess.slice(0, 8) : '（全部会话）') + ' <span class="glass-dd-arrow">▼</span>';
+}
+
+async function refreshRemoteEnv() {
+  try {
+    const r = await api('/api/remote/workspaces');
+    remoteWsList = Array.isArray(r.workspaces) ? r.workspaces : [];
+    curRemoteWs = r.current?.workspaceId ?? '';
+    curRemoteSess = r.current?.sessionId ?? '';
+    renderRemoteWsDD();
+    await loadRemoteSessions();
+    document.getElementById('remoteEnvStatus').textContent =
+      (curRemoteWs ? '已选工作区（会话列表仅显示该工作区）' : '全部工作区（会话列表显示所有会话）') +
+      (curRemoteSess ? ' · 会话已选（切换会话会归档旧会话）' : ' · 未选会话（执行时新建；可直接选任意会话复用）');
+    refreshRemoteChat();
+  } catch (e) {}
+}
+
+/** 玻璃下拉回调：切换工作区（会话列表按所选工作区过滤）。 */
+async function pickRemoteWs(id) {
+  curRemoteWs = String(id ?? '');
+  await api('/api/remote/select', 'POST', { workspaceId: curRemoteWs });
+  renderRemoteWsDD();
+  await loadRemoteSessions();
+  refreshRemoteChat();
+}
+
+/** 玻璃下拉回调：选择会话（归档旧会话后复用所选会话）。 */
+async function pickRemoteSess(id) {
+  curRemoteSess = String(id ?? '');
+  await api('/api/remote/select', 'POST', { sessionId: curRemoteSess });
+  renderRemoteSessDD();
+  refreshRemoteChat();
+}
+
+/** 加载当前会话的对话记录，渲染为聊天气泡。 */
+async function refreshRemoteChat() {
+  const el = document.getElementById('remoteChat');
+  if (!curRemoteSess) {
+    el.innerHTML = '<span class="muted" style="font-size:12px">（未选择会话——执行指令后自动创建，或在会话下拉中选一个查看）</span>';
+    return;
+  }
+  try {
+    const r = await api('/api/remote/messages'); // 后端只读当前选中的会话
+    const msgs = Array.isArray(r.messages) ? r.messages : [];
+    if (!msgs.length) {
+      el.innerHTML = '<span class="muted" style="font-size:12px">（该会话暂无对话记录）</span>';
+      return;
+    }
+    el.innerHTML = msgs.map((m) => {
+      const isUser = m.role === 'user';
+      return '<div style="display:flex;justify-content:' + (isUser ? 'flex-end' : 'flex-start') + ';margin:2px 0">' +
+        '<div style="max-width:78%;padding:6px 10px;border-radius:10px;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-all;' +
+        (isUser
+          ? 'background:rgba(200,164,92,.18);border:1px solid rgba(200,164,92,.3);color:var(--text)'
+          : 'background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.6);color:var(--text)') +
+        '">' + esc(m.text) + '</div></div>';
+    }).join('');
+    el.scrollTop = el.scrollHeight;
+  } catch (e) {}
+}
+
+/** 新建工作区（输入标题，创建后自动设为当前）。 */
+async function newRemoteWs() {
+  const title = prompt('新工作区名称：');
+  if (!title || !title.trim()) return;
+  const r = await api('/api/remote/workspace', 'POST', { title: title.trim() });
+  if (r.ok) { toast('已新建工作区'); refreshRemoteEnv(); }
+  else toast('新建失败：' + (r.error || ''));
+}
+
+/** 在当前工作区新建会话（归档旧会话）。 */
+async function newRemoteSession() {
+  if (!curRemoteWs) { toast('请先选择工作区'); return; }
+  const r = await api('/api/remote/session', 'POST', { workspaceId: curRemoteWs });
+  if (r.ok) { toast('已新建会话'); refreshRemoteEnv(); }
+  else toast('新建失败：' + (r.error || ''));
+}
+
+async function remoteExec() {
+  const command = document.getElementById('remoteCmd').value.trim();
+  if (!command) { toast('请输入指令'); return; }
+  const timeout_ms = Number(document.getElementById('remoteTimeout').value) || 180000;
+  const el = document.getElementById('remoteResult');
+  el.textContent = '⏳ 执行中（最多 ' + Math.round(timeout_ms / 60000) + ' 分钟）…';
+  const r = await api('/api/remote/exec', 'POST', { command, timeout_ms });
+  const tools = r.tools?.length ? '\n\n🛠 工具调用：' + r.tools.join(', ') : '';
+  // 工具输出是敌意可控内容（文件内容/命令输出），必须 textContent 渲染
+  el.textContent = (r.timedOut ? '⏰ 超时未完成\n\n' : '✅ 完成（' + Math.round((r.durationMs || 0) / 1000) + 's）\n\n') +
+    (r.output || '（无文本输出）') + tools;
+  refreshRemoteChat(); // 执行后对话记录有新消息，刷新
+}
+async function resetRemote() {
+  if (!confirm('清空远程会话上下文？下次执行将开新会话')) return;
+  const r = await api('/api/remote/reset', 'POST', {});
+  if (r.ok) { toast('已清空'); document.getElementById('remoteResult').innerHTML = ''; refreshRemoteEnv(); }
+}
+
+// ── Toast ──
+let toastTimer = null;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2200);
+}
+
+// ── 登录 ──
+function showLogin() { document.getElementById('login').style.display = 'flex'; document.getElementById('app').style.display = 'none'; }
+function login() {
+  TOKEN = document.getElementById('tokenInput').value.trim();
+  if (!TOKEN) return;
+  localStorage.setItem('napcat_token', TOKEN);
+  document.getElementById('login').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  refreshAll();
+}
+
+// ── 数据刷新 ──
+async function refreshStatus() {
+  try {
+    const s = await api('/api/status');
+    document.getElementById('statusKV').innerHTML = [
+      ['机器人 QQ', esc(s.napcatSelfId || '-')], ['昵称', esc(s.napcatNickname || '-')],
+      ['会话数', esc(s.sessions ?? 0)], ['启动时间', esc(new Date(s.startedAt).toLocaleString())],
+    ].map(([k, v]) => '<div class="k">' + k + '</div><div class="v">' + v + '</div>').join('');
+    document.getElementById('bMode').textContent = '模式 ' + s.mode;
+    document.getElementById('bDsh').textContent = s.dshOnline ? 'DSH 在线' : 'DSH 离线';
+    document.getElementById('dDsh').className = 'status-dot ' + (s.dshOnline ? 'ok' : 'bad');
+    document.getElementById('bNap').textContent = s.napcatConnected ? 'NapCat 在线' : 'NapCat 离线';
+    document.getElementById('dNap').className = 'status-dot ' + (s.napcatConnected ? 'ok' : 'bad');
+    document.getElementById('modeBtns').innerHTML = MODES.map((m) =>
+      '<button class="btn-accept' + (m === s.mode ? ' active' : '') + '" onclick="setMode(\'' + m + '\')">' + m + '</button>').join('');
+  } catch (e) {}
+}
+async function setMode(mode) {
+  const r = await api('/api/mode', 'POST', { mode });
+  if (r.ok) { toast('模式已切换为 ' + mode); refreshStatus(); }
+}
+async function refreshRoles() {
+  try {
+    const r = await api('/api/roles');
+    document.getElementById('curRole').textContent = r.currentRole?.role || '无（默认人格）';
+    // 人格卡即角色（合并后）：点击切换聊天角色
+    document.getElementById('roleChips').innerHTML = r.personas.map((n) =>
+      '<span class="chip' + (n === r.currentRole?.role ? ' cur' : '') + '" onclick="setRole(\'' + escJs(n) + '\')">' + esc(n) + '</span>').join('') +
+      '<span class="chip" onclick="clearRole()">✕ 清除</span>';
+    document.getElementById('silentSwitch').className = 'switch' + (r.currentRole?.mode === 'silent' ? ' on' : '');
+  } catch (e) {}
+}
+async function setRole(name) { const r = await api('/api/role', 'POST', { role: name }); if (r.ok) { toast('已切换角色：' + name); refreshRoles(); } }
+async function clearRole() { const r = await api('/api/role', 'POST', { role: null }); if (r.ok) { toast('已清除角色'); refreshRoles(); } }
+async function toggleSilent() {
+  const isOn = document.getElementById('silentSwitch').classList.contains('on');
+  const r = await api('/api/silent', 'POST', { silent: !isOn });
+  if (r.ok) { toast(isOn ? '已恢复' : '已静默'); refreshRoles(); }
+}
+async function refreshSessions() {
+  try {
+    const r = await api('/api/sessions');
+    const entries = Object.entries(r.sessions ?? {});
+    document.getElementById('sessionList').innerHTML = entries.length
+      ? entries.map(([key, sid]) => '<div class="row-item"><span><b>' + esc(key) + '</b></span><span class="sid">' + esc(sid) + '</span><button class="btn-cancel danger" onclick="resetSession(\'' + escJs(key) + '\')">重置</button></div>').join('')
+      : '<div class="empty-state">暂无会话（给机器人发条消息即创建）</div>';
+  } catch (e) {}
+}
+async function resetSession(key) {
+  if (!confirm('重置会话 ' + key + '？（agent 模式连带清空人格状态/记忆）')) return;
+  const r = await api('/api/reset', 'POST', { key });
+  if (r.ok) { toast('已重置 ' + key); refreshSessions(); refreshPersona(); }
+}
+async function refreshPersona() {
+  try {
+    const r = await api('/api/persona');
+    if (!r.persona) { document.getElementById('personaStates').innerHTML = '<div class="empty-state">agent 模式未启用</div>'; return; }
+    const states = Object.entries(r.states ?? {});
+    document.getElementById('personaStates').innerHTML = states.length
+      ? states.map(([key, st]) => '<div class="persona-card">' +
+          '<div class="p-head"><span class="p-name">' + esc(key) + '</span><span class="p-key">' + esc(st.personaId) + '</span></div>' +
+          '<div style="display:flex;align-items:center;gap:10px;margin:4px 0"><span class="muted" style="width:44px">心情</span>' +
+          '<input type="range" class="glass-range" min="0" max="1" step="0.05" value="' + esc(st.mood) + '" onchange="adjustPersona(\'' + escJs(key) + '\',\'mood\',this.value)">' +
+          '<b style="width:38px;text-align:right">' + esc(st.mood) + '</b></div>' +
+          '<div style="display:flex;align-items:center;gap:10px;margin:4px 0"><span class="muted" style="width:44px">精力</span>' +
+          '<input type="range" class="glass-range" min="0" max="1" step="0.05" value="' + esc(st.energy) + '" onchange="adjustPersona(\'' + escJs(key) + '\',\'energy\',this.value)">' +
+          '<b style="width:38px;text-align:right">' + esc(st.energy) + '</b></div>' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">' +
+          '<span class="muted">在场 <div class="glass-dd" data-onpick="adjustPersonaPresence" data-key="' + esc(key) + '">' +
+          '<button class="glass-dd-trigger">' + (st.presence?.mode === 'diving' ? 'diving 潜水' : st.presence?.mode === 'paused' ? 'paused 暂停' : 'active 活跃') + ' <span class="glass-dd-arrow">▼</span></button>' +
+          '<div class="glass-dd-menu">' +
+          '<div class="glass-dd-item' + (st.presence?.mode === 'active' ? ' active' : '') + '" data-v="active">active 活跃</div>' +
+          '<div class="glass-dd-item' + (st.presence?.mode === 'diving' ? ' active' : '') + '" data-v="diving">diving 潜水</div>' +
+          '<div class="glass-dd-item' + (st.presence?.mode === 'paused' ? ' active' : '') + '" data-v="paused">paused 暂停</div>' +
+          '</div></div></span>' +
+          '<span class="muted">发言 ' + st.replies + ' · 未读 ' + st.unread + '</span></div>' +
+          '</div>').join('')
+      : '<div class="empty-state">无活动会话状态（agent 模式参与对话后显示）</div>';
+  } catch (e) {}
+}
+async function adjustPersona(key, field, value) {
+  const body = { key };
+  if (field === 'presence') body.presence = { mode: value };
+  else body[field] = Number(value);
+  const r = await api('/api/persona/adjust', 'POST', body);
+  if (r.ok) toast('已调整：心情 ' + Number(r.mood).toFixed(2) + ' · 精力 ' + Number(r.energy).toFixed(2) + ' · ' + r.presence?.mode);
+  refreshPersona();
+}
+async function refreshLog() {
+  try {
+    const r = await api('/api/logs?n=120');
+    const el = document.getElementById('log');
+    el.textContent = r.logs || '（暂无活动日志）';
+    el.scrollTop = el.scrollHeight;
+  } catch (e) {}
+}
+async function refreshAll() { await Promise.allSettled([refreshStatus(), refreshRoles(), refreshSessions(), refreshPersona(), refreshLog()]); }
+
+// ── 初始化 ──
+if (TOKEN) { document.getElementById('login').style.display = 'none'; document.getElementById('app').style.display = 'flex'; refreshAll(); }
+else { showLogin(); }
+// 远程指令框：Enter 执行（Shift+Enter 换行）
+document.getElementById('remoteCmd')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); remoteExec(); }
+});
+setInterval(() => { if (TOKEN) { refreshStatus(); if (!document.getElementById('view-overview').classList.contains('hidden-view')) refreshLog(); } }, 5000);
+</script>
+</body>
+</html>

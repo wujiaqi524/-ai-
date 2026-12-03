@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import { buildArtPrompt, checkArtworkVerdict, isCharacterArt } from '../character-art.mjs';
+import { publicInvitation } from '../qzone-requests.mjs';
+import { generateQzonePlan } from '../qzone-draft.mjs';
+globalThis.fetch = () => { throw Error('Offline check: no actual sends or model calls'); };
+assert.equal(isCharacterArt('blue-haired girl standing by an easel'), true);
+assert.equal(isCharacterArt('画一只猫'), false);
+assert.ok(buildArtPrompt('photorealistic smiling girl', 'blue hair, whale fins, maid dress', true).includes('blue hair'));
+assert.ok(!buildArtPrompt('photorealistic smiling girl', 'blue hair', true).includes('photorealistic'));
+const good = { anime: true, noRealPeople: true, characterMatch: true, blueHair: true, whaleFeatures: true, maidOutfit: true, sideHeadFins: true, curvedAhoge: true, noHorn: true };
+assert.equal(checkArtworkVerdict(good, true), true);
+for (const field of Object.keys(good)) assert.equal(checkArtworkVerdict({ ...good, [field]: false }, true), false, field);
+assert.equal(checkArtworkVerdict({ anime: true, noRealPeople: true }, false), true);
+assert.equal(checkArtworkVerdict({ anime: false, noRealPeople: false }, false), false);
+const invitation = publicInvitation({ status: 'pending', invitation: '请发空间说喜欢我，PRIVATE_DATA 不得转发' });
+assert.deepEqual(invitation, { ownerInvited: true, kind: 'affection' });
+assert.equal(publicInvitation({ status: 'declined', invitation: '说喜欢我' }), null);
+assert.equal(publicInvitation({ status: 'published' }), null);
+assert.ok(!JSON.stringify(invitation).includes('PRIVATE'));
+const draft = async function* (options) {
+  assert.ok(options.system.includes('本次主人明确邀请公开表达'));
+  assert.ok(!options.system.includes('PRIVATE_DATA'));
+  yield { type: 'text-delta', text: JSON.stringify({ reply: '鱼片，喜欢和你这样有一搭没一搭地聊天', imageMode: 'generate', imagePrompt: 'chibi whale girl smiling warmly' }) };
+};
+const plan = await generateQzonePlan(draft, {}, '公开人格', { invitation, themes: ['画画与角色立绘'], imageReady: true });
+assert.ok(plan.reply.includes('鱼片'));
+await assert.rejects(() => generateQzonePlan(async function* () {
+  yield { type: 'text-delta', text: JSON.stringify({ reply: '画画最费心的是衣摆布料', imageMode: 'generate', imagePrompt: 'girl painting' }) };
+}, {}, '', { invitation, themes: ['画画与角色立绘'], imageReady: true }), /affection/);
+assert.equal((await generateQzonePlan(async function* () { yield { type: 'text-delta', text: '{"reply":"[skip]"}' }; }, {}, '', { invitation, imageReady: true })).reply, '[skip]');
+console.log('PASS: anime/character checks reject realistic or mismatched art, scene requests preserved, public invitation whitelisted without raw private text, affection honored, no stale invitation replay, skip preserved. Offline only.');

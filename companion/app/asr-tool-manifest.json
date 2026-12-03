@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "adapterVersion": "sensevoice-adapter-20261130a",
+  "pythonVersion": "3.13.9",
+  "packages": {
+    "sherpa-onnx": "2.0.3",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "imageio-ffmpeg": "0.8.2",
+    "mcp": "1.30.0"
+  },
+  "files": {
+    "server.py": "9b1cafa5363ba7ee14ee04cb248297e18fa11950d6205c21faeda90d1ce04e82",
+    "models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/model.int8.onnx": "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51",
+    "models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/tokens.txt": "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc"
+  },
+  "decoderSha256": "3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8edec"
+}

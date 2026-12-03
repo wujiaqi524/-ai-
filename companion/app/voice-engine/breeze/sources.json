@@ -1,0 +1,21 @@
+{
+  "runtime": {
+    "repository": "HoppouAI/Breeze-TTS-2.cpp",
+    "version": "v0.1.7",
+    "url": "https://github.com/HoppouAI/Breeze-TTS-2.cpp/releases/download/v0.1.7/breeze-tts-2-v0.1.7-windows-x64-vulkan.zip",
+    "size": 72930161,
+    "sha256": "63fb117e5c6b04e33ac513d6ca80c621d01bdbdebcf7a8486f872d181ae3c88f",
+    "hashSource": "https://api.github.com/repos/HoppouAI/Breeze-TTS-2.cpp/releases/tags/v0.1.7"
+  },
+  "model": {
+    "repository": "HoppouAI/Breeze-TTS-2.cpp",
+    "revision": "81b22bad9f05b99970e30c5ee5e4bbc52fedf2f8",
+    "file": "breeze-tts-2-q8_0.gguf",
+    "url": "https://huggingface.co/HoppouAI/Breeze-TTS-2.cpp/resolve/81b22bad9f05b99970e30c5ee5e4bbc52fedf2f8/breeze-tts-2-q8_0.gguf",
+    "size": 3568844480,
+    "sha256": "a02bcc4b69b0601032727f8040c4942149b1b73aa0f69022fe5aaa6a8f0ef879",
+    "hashSource": "https://huggingface.co/api/models/HoppouAI/Breeze-TTS-2.cpp/tree/81b22bad9f05b99970e30c5ee5e4bbc52fedf2f8?recursive=true",
+    "license": "BreezeBlue Research and Non-Commercial License",
+    "licenseSource": "https://huggingface.co/BreezeBlue/Breeze-TTS-2/raw/main/LICENSE"
+  }
+}

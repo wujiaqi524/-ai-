@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import { extractReplyMedia } from '../reply-media.mjs';
+import { finalizeReply } from '../reply-review.mjs';
+import { mediaIntent } from '../media-intent.mjs';
+import { qqReplyBubbles } from '../reply-bubbles.mjs';
+import { buildDialogueContext } from '../dialogue-context.mjs';
+
+globalThis.fetch = () => { throw Error('Live calls forbidden'); };
+const core = fs.readFileSync('E:/NimuQDock-dsh/companion/dsh-home/profiles/web/node_modules/dsh-self/lib/index.js', 'utf8');
+const start = core.indexOf('        const mediaOptions = ');
+const end = core.indexOf('        emitVisible(true);', start);
+assert.ok(start > 0 && end > start);
+const block = core.slice(start, end);
+async function run(initial, replacement, { allowed = true, available = true, user = '来张图片' } = {}) {
+  const context = vm.createContext({ acc: initial, soulUserId: 'owner', text: user, hist: [], replyContext: allowed ? '' : '本轮图片接口已确认发送成功', imageEngineStatus: () => ({ available }), qqMediaJobs: { pending: () => false }, extractReplyMedia, mediaIntent, finalizeReply, qzoneFacts: { publicationConfirmed: false }, repair: async () => replacement, turnGuard: null, stripThink: text => text, extractVisible: text => ({ text, tokens: [] }), console: { log() {} } });
+  await vm.runInContext('(async () => {' + block + '\nglobalThis.result = {text: acc, drawPrompt, portraitChosen};})()', context);
+  return context.result;
+}
+const repaired = await run('', '给你看看\n\n[[draw:chibi blue-haired whale girl smiling]]');
+assert.equal(repaired.text, '给你看看');
+assert.equal(repaired.drawPrompt, 'chibi blue-haired whale girl smiling');
+assert.equal(repaired.portraitChosen, false);
+assert.deepEqual(qqReplyBubbles(repaired.text), ['给你看看']);
+assert.ok(!/\[\[|blue-haired/u.test(repaired.text));
+const sameTurn = await run('这是刚才那张', '', { allowed: false });
+assert.equal(sameTurn.drawPrompt, '');
+const noDouble = await run('', '给你看看[[portrait]][[draw:whale girl]][[draw:second image]]');
+assert.equal(noDouble.drawPrompt, 'whale girl');
+assert.equal(noDouble.portraitChosen, false);
+assert.equal(noDouble.text, '给你看看');
+const refused = await run('', '好[[draw:whale girl]]', { user: '不要发图片' });
+assert.equal(refused.drawPrompt, '');
+assert.equal(refused.text, '好');
+const unavailable = await run('', '这次先聊聊[[draw:whale girl]]', { available: false });
+assert.equal(unavailable.drawPrompt, '');
+assert.equal(unavailable.text, '这次先聊聊');
+assert.equal(extractReplyMedia('正文[[draw:unfinished').text, '正文');
+assert.equal(extractReplyMedia('正文[[draw some invalid command]]').text, '正文');
+assert.equal(extractReplyMedia('正文[[draw：whale girl]]').drawPrompt, 'whale girl');
+assert.equal(extractReplyMedia('[[sticker:happy]]').text, '[[sticker:happy]]');
+const history = [{ role: 'user', content: '图片呢', ts: 1 }, { role: 'assistant', content: '正文[[draw:old internal prompt]]', ts: 2, replyPolicy: 'fixture' }];
+const before = JSON.stringify(history);
+const shaped = buildDialogueContext(history, 3, 60, 'fixture');
+assert.equal(shaped.messages.at(-1).content, '正文');
+assert.equal(JSON.stringify(history), before);
+console.log('PASS: real post-generation block extracts media introduced by actual reply repair; no drawing prompt enters bubbles/history; one image choice; disabled/denied/incomplete commands stripped; old leaked history sanitized only in model context. Zero live sends.');

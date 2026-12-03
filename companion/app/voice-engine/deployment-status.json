@@ -1,0 +1,36 @@
+{
+  "checkedAt": "2026-11-01T06:48:38.341Z",
+  "chatReloaded": true,
+  "manualVoiceEnabled": true,
+  "readiness": {
+    "ready": true,
+    "speechReady": true,
+    "runtime": {
+      "loadedAt": "2026-11-01T06:48:16.105Z",
+      "enabled": true,
+      "mode": "single",
+      "voiceId": "sweet-20261101-120902-1b99",
+      "switchingEnabled": false,
+      "speech": {
+        "reviewed": true,
+        "identityVerified": true
+      },
+      "singing": {
+        "reviewed": false,
+        "available": false
+      }
+    },
+    "qq": [
+      {
+        "origin": "http://127.0.0.1:3000",
+        "reachable": true,
+        "loggedIn": true
+      }
+    ],
+    "stage": "ready-for-user-test",
+    "reason": "awaiting-real-message-and-playback-test"
+  },
+  "realVoiceDeliveryVerified": false,
+  "singingVerified": false,
+  "status": "A-expressions-approved-and-live"
+}

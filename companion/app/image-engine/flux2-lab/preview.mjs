@@ -1,0 +1,46 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { spawn, execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { verifyArtwork } from '../../character-art.mjs';
+const ROOT = 'E:/NimuQDock-dsh/companion/app/image-engine/flux2-lab';
+const ENGINE = 'E:/NimuQDock-dsh/companion/app/image-engine/bin/sd-cli.exe';
+const PORTRAITS = 'E:/NimuQDock-dsh/companion/portrait';
+const exec = promisify(execFile);
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+const scenes = [
+  { name:'beach-identity-multiref-v4', references:['E:/NimuQDock-dsh/companion/app/image-engine/references/character-identity-v2-60b4fdc546bf.png','E:/NimuQDock-dsh/companion/portrait/deepseek-bei-bao-chu-men.png'], scene:'Create a new 2D anime illustration of the same blue-haired whale girl in a sunny beach setting, with ocean waves, shore and sky clearly visible. Give her a new relaxed walking pose, one hand holding her shoes and the other brushing her hair. She wears a light blue casual jacket over a simple white summer dress. Clothing and head accessories may vary. Keep her recognizable face, large blue eyes, deep navy-to-blue/cyan hair gradient, one curved ahoge, whale-fin ears on both sides of her head, and one navy whale tail attached behind her waist. Natural hand-drawn anime line art and cel shading; no 3D, photorealism, generic human ears, horns, extra tails, text or watermark.' },
+  { name:'q-chibi-seaside-material-reference-v11', references:['E:/NimuQDock-dsh/companion/app/image-engine/references/character-front-60b4fdc546bf.png','E:/NimuQDock-dsh/companion/app/image-engine/references/character-details.jpg','E:/NimuQDock-dsh/companion/app/image-engine/references/community/galgame-seaside-study.webp'], scene:'Create the same Q-version character naturally reading in a seaside study. Show a spacious blue-and-white room with a large round window clearly revealing the ocean and sky, shelves, desk and soft daylight; the character is seated or standing beside the desk holding an open book. Keep the character full body and clearly readable. Strictly use a cute 2.5-head-tall chibi proportion: very large round head, tiny compact torso, short arms and legs, small round shoes. Do not use teenage or adult body proportions, long legs or a realistic human body. Classic navy-and-white maid outfit exactly as the references: white blouse with puff sleeves, dark navy dress, white ruffled apron with one small blue whale emblem, neat navy bow with blue gem, restrained small gold accents, white socks and round navy shoes. White pleated maid headband with small blue side bows. Match the reference sheet exact muted palette and soft contrast: hair is medium muted indigo-blue at the crown (not near-black), gently transitions through dusty cobalt to soft steel/periwinkle blue curls at the ends; absolutely no turquoise, teal, aqua, mint or vivid cyan. Keep the side fins dark slate-navy with a muted gray-lavender inner edge. Tail is dark muted navy-blue with only a subtle desaturated blue underside; no purple cast and no cyan. Eyes are medium clear cornflower blue, not neon or cyan. Side bows are soft muted blue. Dress is rich but muted navy (not black); apron, blouse and headband are warm soft white. Tiny embroidery is restrained antique gold, not bright yellow. Preserve the reference gentle low-contrast cel shading and fine navy linework, round friendly face, large bright blue eyes, one curved ahoge, two side whale fins and one correctly attached navy whale tail. Both little hands and feet visible; entire tail in frame. Crisp clean 2D anime line art, soft cel shading, detailed but simple fabric folds. No props, no extra characters, no labels or text, no photorealism, no 3D, no horns, no human ears, no extra tails.' },
+];
+if (!fs.existsSync(path.join(ROOT,'work/models-verified.json'))) throw Error('Model files are not verified');
+const selectedScenes = process.argv.includes('--first-only') ? [scenes[0]] : process.argv.includes('--second-only') ? [scenes[1]] : scenes;
+for (const sample of selectedScenes) {
+  const file=path.join(ROOT,'output',sample.name+'.png');
+  if(fs.existsSync(file)) throw Error('Preserve existing preview: '+sample.name);
+  const deadline=Date.now()+30*60000;
+  while(true) {
+    const {stdout}=await exec('nvidia-smi',['--query-gpu=memory.free','--format=csv,noheader,nounits'],{windowsHide:true});
+    const free=Number(stdout.trim().split(/\r?\n/)[0]);
+    if(free>=6600 && os.freemem()>=3.3*2**30) break;
+    fs.writeFileSync(path.join(ROOT,'status.json'),JSON.stringify({stage:'waiting_for_resources',productionActivated:false,detail:'Waiting for voice/image work to release GPU or system memory; no services interrupted',updatedAt:new Date().toISOString()}));
+    if(Date.now()>deadline) throw Error('Resources still busy; preview deferred');
+    await pause(10000);
+  }
+  const prompt=process.argv.includes('--classic-baseline') ? 'Use the first image as the exact user-approved Q-version identity, face, body proportion and color standard. Use the second image only to clarify her canonical outfit details. The final reference is a GitHub environment image: use it only for the seaside-study room, ocean-window composition, furniture and lighting. Do not copy or add any character from the environment image. Ignore reference-sheet layout and labels. Recreate the same classic whale girl at approximately 2.5 heads tall, with a very large round head and short compact body. Preserve her Q-version face, blue eyes, medium muted indigo-blue crown, dusty cobalt lengths, soft steel/periwinkle-blue hair tips; no near-black hair and absolutely no teal/turquoise/aqua/vivid cyan. Muted slate-navy whale fins and dark navy-blue tail with no purple cast, medium cornflower-blue eyes, soft muted blue side bows, rich muted navy-white maid dress, warm-white apron, restrained antique-gold details. Match the reference soft contrast. Do not turn her into a normal-proportion teenage girl. Clean, detailed 2D anime character art. '+sample.scene+' No text, sheet layout, extra characters, 3D, photorealism, human ears, horns or extra tails.' : 'Use both reference images to depict the same recognizable whale-girl character, not to copy a single fixed outfit, pose or accessory. The first image is the face/identity guide; the second shows another valid clothing and body-form variation. Generate the new pose, outfit, optional accessories and location described below. Preserve her recognizable facial design and eye shape, blue eyes, deep navy-to-blue/cyan hair palette, whale-fin ears on both sides of the head, one curved ahoge and a single whale tail. Clothes, headwear, bows and accessories may change. Use coherent hand-drawn 2D anime line art and cel shading, not 3D or photorealistic rendering. '+sample.scene+' No text, no extra characters, no generic human ears, horns or extra tails.';
+  const referenceImages=sample.references??[path.join(PORTRAITS,sample.reference)];
+  const args=['--diffusion-model',path.join(ROOT,'models/klein-4b-Q4_0.gguf'),'--llm',path.join(ROOT,'models/qwen3-4b-Q4_K_M.gguf'),'--vae',path.join(ROOT,'models/flux2-vae.safetensors'),...referenceImages.flatMap(image=>['-r',image]),'--ref-image-args','preset=flux2,vae_input_max_pixels=262144','-p',prompt,'-o',file,'--cfg-scale','1','--steps','4','--sampling-method','euler','-W',process.argv.includes('--detail-1024')?'1024':'768','-H',process.argv.includes('--detail-1024')?'1024':'768','--seed','718','--backend','diffusion=Vulkan1,te=CPU,vae=CPU','--max-vram','Vulkan1=6','--auto-fit','on','--flash-attn','auto','--vae-tiling','-t','6'];
+  const started=Date.now();
+  await new Promise((resolve,reject)=>{
+    const log=fs.openSync(path.join(ROOT,'logs',sample.name+'.log'),'a');
+    const child=spawn(ENGINE,args,{cwd:ROOT,windowsHide:true,stdio:['ignore',log,log],env:{...process.env,TEMP:path.join(ROOT,'work'),TMP:path.join(ROOT,'work'),LOCALAPPDATA:path.join(ROOT,'work/cache')}});
+    const timer=setTimeout(()=>{child.kill();reject(Error('Local preview exceeded ten minutes'));},600000);
+    child.once('error',error=>{clearTimeout(timer);fs.closeSync(log);reject(error);});
+    child.once('exit',code=>{clearTimeout(timer);fs.closeSync(log);code===0?resolve():reject(Error('Local preview failed: '+code));});
+  });
+  if(!fs.existsSync(file)||fs.statSync(file).size<8000) throw Error('Invalid generated preview');
+  const verdict=process.argv.includes('--manual-review')?{manualReviewRequired:true,passed:null}:await verifyArtwork(file,{character:true,scene:sample.scene});
+  fs.writeFileSync(file+'.verification.json',JSON.stringify({scene:sample.scene,referenceImages,previewOnly:true,productionActivated:false,seconds:(Date.now()-started)/1000,...verdict},null,2));
+  console.log(JSON.stringify({file,seconds:(Date.now()-started)/1000,passed:verdict.passed,previewOnly:true}));
+}
+fs.writeFileSync(path.join(ROOT,'status.json'),JSON.stringify({stage:'awaiting_visual_review',productionActivated:false,detail:'Actual images generated; review both pictures and verdict files, do not enable production automatically',updatedAt:new Date().toISOString()},null,2));

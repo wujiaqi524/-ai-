@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { qzoneRequestContext } from '../qzone-requests.mjs';
+globalThis.fetch = () => { throw Error('No actual transport'); };
+assert.equal(qzoneRequestContext(null), '');
+assert.ok(qzoneRequestContext({ status: 'declined' }).includes('邀请本身被跳过'));
+assert.ok(qzoneRequestContext({ status: 'pending' }).includes('仍在正常评估中'));
+assert.ok(qzoneRequestContext({ status: 'expired' }).includes('已过期结束'));
+assert.ok(qzoneRequestContext({ status: 'published' }).includes('明确发布成功'));
+assert.ok(qzoneRequestContext({ status: 'unconfirmed' }).includes('不能仅凭缺回执断言一定没发布'));
+assert.ok(qzoneRequestContext({ status: 'unknown' }).includes('不猜它的结果'));
+assert.ok(!qzoneRequestContext({ status: 'declined', invitation: 'PRIVATE_INVITATION', error: 'PRIVATE_ERROR' }).includes('PRIVATE'));
+console.log('PASS: pending/declined/published/expired/unconfirmed distinguished, unknown state cautious, no private request text exposed. No state writes or sends.');

@@ -1,0 +1,41 @@
+{
+  "preferredReferenceCandidates": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "auditionPresets": [
+    "tianruan",
+    "qiaopi",
+    "qingrou",
+    "linjia",
+    "wenrou"
+  ],
+  "defaultPreset": null,
+  "delivery": "casual-conversation",
+  "referenceUse": "saved-reference-required",
+  "note": "用户已认可A方案十段自然情绪试听，允许丰富且不限词表的口语表达。正式语音保持同一音色、空语气指令、seed42；唱歌待另行审核。",
+  "defaultVoice": "sweet-20261101-120902-1b99",
+  "candidateVoice": "sweet-20261101-120902-1b99",
+  "candidateReview": "accepted",
+  "defaultVoiceSha256": "b776fb6a89edc829429b2b249f6b6701e051142892decd10555b51a2508971c4",
+  "deliveryReview": "accepted",
+  "expressionPreference": {
+    "examples": [
+      "呀",
+      "啊",
+      "耶",
+      "哦",
+      "嗯～",
+      "欸",
+      "咦",
+      "哇",
+      "唔"
+    ],
+    "examplesOnly": true,
+    "usage": "按语境表达惊喜、疑惑、思考、安慰和打趣等情绪，语气词不限于示例，也允许不用；不机械塞词，不刻意卖萌。保持A原音色与空语气指令。",
+    "review": "accepted"
+  }
+}

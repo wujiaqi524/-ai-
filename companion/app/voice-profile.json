@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 2,
+  "mode": "selectable",
+  "switchingEnabled": true,
+  "revision": 14,
+  "voice": {
+    "id": "library-shaonv-20261130",
+    "sha256": "a54f64c7284788d96bfb560d43593dc9807298751ed10f5754ecb0db6b8f861a",
+    "label": "少女·元气"
+  },
+  "voices": [
+    {
+      "id": "spoken-sweet-v2-20261130",
+      "label": "软甜贴耳",
+      "sha256": "3b5d476d296e8259409afee3cfacbd4fb05a784eb118097d7b538a9c30e4fcd5",
+      "description": "已认可的细软音色与自然接话语气",
+      "source": "original-design-with-user-style-references",
+      "referenceUse": "style-analysis-only",
+      "referenceSeed": 888,
+      "referenceCfgScale": 1.8,
+      "sample": "voice-engine/breeze/output/everyday-phrasing-20261130/spoken-sweet-v2-20261130.wav",
+      "sampleSha256": "210376b61a2417eaba8b76f1f9be8d7cab37f44a8ee9d48f681d7572a75dbb73",
+      "referenceAudio": "voice-engine/breeze/references/spoken-sweet-v2-20261130/reference.wav",
+      "technicalVerified": true,
+      "enabled": true,
+      "listeningReview": "pending",
+      "durationSeconds": 3.44,
+      "timbreReview": "approved",
+      "listeningReviewBasis": "用户反馈其他声音有端着说话的感觉，本批仅调整日常语气，等待试听",
+      "deliveryInstructions": {
+        "chat": "Just reply casually to a friend in Mandarin, as if continuing an ordinary chat. Loose, easy phrasing; say the sentence in one natural flow."
+      },
+      "deliveryRevision": "everyday-phrasing-20261130a"
+    },
+    {
+      "id": "spoken-casual-v2-20261130",
+      "label": "清糯日常",
+      "sha256": "e732ab8435a75775a43013c309c54607317c1dc56a993baa773d59df372e8b5b",
+      "description": "已认可的清软音色，日常聊天语气",
+      "source": "original-design-with-user-style-references",
+      "referenceUse": "style-analysis-only",
+      "referenceSeed": 2026,
+      "referenceCfgScale": 1.8,
+      "sample": "voice-engine/breeze/output/everyday-phrasing-20261130/spoken-casual-v2-20261130.wav",
+      "sampleSha256": "f0749ba5dba6e5e987bb5db220c38b543756f152921778c2289e672617ae5724",
+      "referenceAudio": "voice-engine/breeze/references/spoken-casual-v2-20261130/reference.wav",
+      "technicalVerified": true,
+      "enabled": true,
+      "listeningReview": "pending",
+      "durationSeconds": 3.44,
+      "timbreReview": "approved",
+      "listeningReviewBasis": "用户反馈其他声音有端着说话的感觉，本批仅调整日常语气，等待试听",
+      "deliveryInstructions": {
+        "chat": "Just reply casually to a friend in Mandarin, as if continuing an ordinary chat. Loose, easy phrasing; say the sentence in one natural flow."
+      },
+      "deliveryRevision": "everyday-phrasing-20261130a"
+    },
+    {
+      "id": "library-yujie-20261130",
+      "label": "御姐·温润",
+      "category": "御姐",
+      "sha256": "6c695e334628eb24e651353247b864d8e6212d160df3aab5d25eefde420012c0",
+      "description": "成熟温润，中低声线",
+      "source": "local-original-adult-voice-design",
+      "referenceSeed": 509,
+      "referenceCfgScale": 1.7,
+      "sample": "voice-engine/breeze/output/everyday-phrasing-20261130/library-yujie-20261130.wav",
+      "sampleSha256": "045e052c0851973d85f8c4349e43518d02c2c5960a6fc4356be70b45efaacc1b",
+      "referenceAudio": "voice-engine/breeze/references/library-yujie-20261130/reference.wav",
+      "durationSeconds": 4.56,
+      "enabled": true,
+      "technicalVerified": true,
+      "timbreReview": "pending",
+      "listeningReview": "pending",
+      "deliveryInstructions": {
+        "chat": "Just reply casually to a friend in Mandarin, as if continuing an ordinary chat. Loose, easy phrasing; say the sentence in one natural flow."
+      },
+      "deliveryRevision": "everyday-phrasing-20261130a",
+      "deliveryBasis": "沿用用户认可的随口聊天指令；此新声音听感仍待确认",
+      "listeningReviewBasis": "用户反馈其他声音有端着说话的感觉，本批仅调整日常语气，等待试听"
+    },
+    {
+      "id": "library-shaoyu-20261130",
+      "label": "少御·清柔",
+      "category": "少御",
+      "sha256": "42bb9cacad5085cec75e66e18e5b180253b9da247f33c2b34e43315f33d89d7a",
+      "description": "清柔干净，略带成熟感",
+      "source": "local-original-adult-voice-design",
+      "referenceSeed": 1701,
+      "referenceCfgScale": 1.8,
+      "sample": "voice-engine/breeze/output/everyday-phrasing-20261130/library-shaoyu-20261130.wav",
+      "sampleSha256": "7f303642201452ded20e40e244a9866f4a1f8f9c3fb5833fd0e016e3aeaec73f",
+      "referenceAudio": "voice-engine/breeze/references/library-shaoyu-20261130/reference.wav",
+      "durationSeconds": 3.6,
+      "enabled": true,
+      "technicalVerified": true,
+      "timbreReview": "pending",
+      "listeningReview": "pending",
+      "deliveryInstructions": {
+        "chat": "Just reply casually to a friend in Mandarin, as if continuing an ordinary chat. Loose, easy phrasing; say the sentence in one natural flow."
+      },
+      "deliveryRevision": "everyday-phrasing-20261130a",
+      "deliveryBasis": "沿用用户认可的随口聊天指令；此新声音听感仍待确认",
+      "listeningReviewBasis": "用户反馈其他声音有端着说话的感觉，本批仅调整日常语气，等待试听"
+    },
+    {
+      "id": "library-shaonv-20261130",
+      "label": "少女·元气",
+      "category": "少女",
+      "sha256": "a54f64c7284788d96bfb560d43593dc9807298751ed10f5754ecb0db6b8f861a",
+      "description": "清亮轻快，元气有活力",
+      "source": "local-original-adult-voice-design",
+      "referenceSeed": 9011,
+      "referenceCfgScale": 1.8,
+      "sample": "voice-engine/breeze/output/voice-categories-20261130/library-shaonv-20261130.wav",
+      "sampleSha256": "472c26ff301273846161e8b2d4a59968267477cb2b60188590b6c95fafcba23f",
+      "referenceAudio": "voice-engine/breeze/references/library-shaonv-20261130/reference.wav",
+      "durationSeconds": 3.44,
+      "enabled": true,
+      "technicalVerified": true,
+      "timbreReview": "approved",
+      "listeningReview": "approved",
+      "deliveryInstructions": {
+        "chat": "Casual Mandarin voice message to a close friend. Relaxed connected speech, gentle natural emphasis, short pauses between thoughts, easy sentence endings."
+      },
+      "deliveryRevision": "natural-delivery-20261130a",
+      "deliveryBasis": "沿用用户认可的随口聊天指令；此新声音听感仍待确认",
+      "listeningReviewBasis": "用户明确要求默认用最后一个少女，认可其说话语气；本批保留声音、指令和样音原值"
+    }
+  ],
+  "activeAuthorization": {
+    "type": "owner-selection",
+    "at": "2026-11-30T05:09:20.740Z",
+    "basis": "用户指定少女默认、拒绝萝莉感，并要求其他声音更像日常说话"
+  },
+  "reviews": {
+    "singing": {
+      "status": "rejected",
+      "sample": "voice-engine/singing/output/task-baebd55325c1-6aa5bf/mixed.wav",
+      "basis": "用户反馈“还是完全不对”“整体都不对”。20秒原创歌转A实验未通过；暂停同路线生成，改按真实翻唱流程核查。",
+      "previousReview": {
+        "status": "rejected",
+        "sample": "voice-engine/singing/output/original-melody-20261101-184841-d7f7f7/original-melody.wav",
+        "basis": "用户明确反馈“完全不对”。撤下元音调音样音，停止该制作方法；需真正歌声生成/转换的新样音并重新审核。"
+      }
+    }
+  }
+}

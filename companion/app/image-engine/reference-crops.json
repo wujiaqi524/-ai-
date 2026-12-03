@@ -1,0 +1,235 @@
+{
+  "schemaVersion": 1,
+  "crops": [
+    {
+      "source": "01_形象/Q版/正面全身__AATINF-C04.jpg",
+      "sha256": "65d9c3d4afd59c0155dfd5facfa9b5e132ac5637a693a01324010fe06032b8f5",
+      "use": "identity",
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 1024,
+        "height": 563
+      },
+      "reviewedAt": "2026-11-30T13:30:44.531Z",
+      "evidence": "docs/review-20261129/i-04/参考职责与受控对照.md",
+      "note": "Reviewed the complete original and crop: eyes, brows and mouth remain visible; no arms or hands in the crop. Crop is for identity/expression only, not proof of pose, full body or palette."
+    },
+    {
+      "source": "03_表情/Q版/表情大笑__AATINF-C10.jpg",
+      "sha256": "ffcf91b461c0f54e289bdb5295152d31ba2ab6aecd188faa268b261bea546296",
+      "use": "expression",
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 1024,
+        "height": 717
+      },
+      "reviewedAt": "2026-11-30T13:30:44.537Z",
+      "evidence": "docs/review-20261129/i-04/参考职责与受控对照.md",
+      "note": "Reviewed the complete original and crop: eyes, brows and mouth remain visible; no arms or hands in the crop. Crop is for identity/expression only, not proof of pose, full body or palette."
+    },
+    {
+      "source": "03_表情/Q版/表情微笑__AATINF-C12.jpg",
+      "sha256": "9cdaf7d85ea946280546409d18a5a0f894deebf07d85f577a2b360f2bd5f9f61",
+      "use": "expression",
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 1024,
+        "height": 563
+      },
+      "reviewedAt": "2026-11-30T13:30:44.537Z",
+      "evidence": "docs/review-20261129/i-04/参考职责与受控对照.md",
+      "note": "Reviewed the complete original and crop: eyes, brows and mouth remain visible; no arms or hands in the crop. Crop is for identity/expression only, not proof of pose, full body or palette."
+    },
+    {
+      "source": "03_表情/Q版/表情不满__AATINF-C15.jpg",
+      "sha256": "fb523910a05ef5f4863716bce1761eab2db2dc5f245b9b0ba7f27c962bb14354",
+      "use": "expression",
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 1024,
+        "height": 717
+      },
+      "reviewedAt": "2026-11-30T13:30:44.537Z",
+      "evidence": "docs/review-20261129/i-04/参考职责与受控对照.md",
+      "note": "Reviewed the complete original and crop: eyes, brows and mouth remain visible; no arms or hands in the crop. Crop is for identity/expression only, not proof of pose, full body or palette."
+    },
+    {
+      "source": "03_表情/Q版/表情惊讶__AATINF-C17.jpg",
+      "sha256": "172545de48b6e8e351fccfc6585570258f2ffb31c005875b948220edbfc61e20",
+      "use": "expression",
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 1024,
+        "height": 563
+      },
+      "reviewedAt": "2026-11-30T13:30:44.537Z",
+      "evidence": "docs/review-20261129/i-04/参考职责与受控对照.md",
+      "note": "Reviewed the complete original and crop: eyes, brows and mouth remain visible; no arms or hands in the crop. Crop is for identity/expression only, not proof of pose, full body or palette."
+    },
+    {
+      "source": "03_表情/Q版/表情眨眼__AATINF-C19.jpg",
+      "sha256": "7f300c9812c16d9d937f02670e55e2bd914864fbe76f6c12f1d95019b3c7ffcb",
+      "use": "expression",
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 1024,
+        "height": 563
+      },
+      "reviewedAt": "2026-11-30T13:30:44.537Z",
+      "evidence": "docs/review-20261129/i-04/参考职责与受控对照.md",
+      "note": "Reviewed the complete original and crop: eyes, brows and mouth remain visible; no arms or hands in the crop. Crop is for identity/expression only, not proof of pose, full body or palette."
+    },
+    {
+      "source": "03_表情/Q版/害羞脸红胸像__AATINF-P2.jpg",
+      "sha256": "068efcc8d4ec12d079c1c0eb9b66dc906c079ad6d3c02a21409faa6a05bd572c",
+      "use": "expression",
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 1024,
+        "height": 748
+      },
+      "reviewedAt": "2026-11-30T13:30:44.537Z",
+      "evidence": "docs/review-20261129/i-04/参考职责与受控对照.md",
+      "note": "Reviewed the complete original and crop: eyes, brows and mouth remain visible; no arms or hands in the crop. Crop is for identity/expression only, not proof of pose, full body or palette."
+    },
+    {
+      "source": "03_表情/Q版/贴纸疑惑歪头__AATINF-C52.jpg",
+      "sha256": "3f19328aa5115823e4c86719f21edc36b0e82b2196704e8a8ffc6a24a441277e",
+      "use": "expression",
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 1600,
+        "height": 880
+      },
+      "reviewedAt": "2026-11-30T13:30:44.537Z",
+      "evidence": "docs/review-20261129/i-04/参考职责与受控对照.md",
+      "note": "Reviewed the complete original and crop: eyes, brows and mouth remain visible; no arms or hands in the crop. Crop is for identity/expression only, not proof of pose, full body or palette."
+    },
+    {
+      "source": "03_表情/Q版/表情感动哭__AATINF-C80.jpg",
+      "sha256": "8c35791a1c9748bfd1809a659331be8873d1f910b483f033c123818677468851",
+      "use": "expression",
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 1600,
+        "height": 1280
+      },
+      "reviewedAt": "2026-11-30T13:30:44.537Z",
+      "evidence": "docs/review-20261129/i-04/参考职责与受控对照.md",
+      "note": "Reviewed the complete original and crop: eyes, brows and mouth remain visible; no arms or hands in the crop. Crop is for identity/expression only, not proof of pose, full body or palette."
+    },
+    {
+      "source": "03_表情/Q版/表情得意__AATINF-C82.jpg",
+      "sha256": "dbd04f3c76054b2d6a6bf25f11b6fd25f2479824284139e894421358c6e42687",
+      "use": "expression",
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 1600,
+        "height": 1280
+      },
+      "reviewedAt": "2026-11-30T13:30:44.537Z",
+      "evidence": "docs/review-20261129/i-04/参考职责与受控对照.md",
+      "note": "Reviewed the complete original and crop: eyes, brows and mouth remain visible; no arms or hands in the crop. Crop is for identity/expression only, not proof of pose, full body or palette."
+    },
+    {
+      "source": "03_表情/Q版/表情吃醋__AATINF-C84.jpg",
+      "sha256": "784f789bb790bf80d8b762e716a18b19ead91093a12fbbbea9b6013255d3a35e",
+      "use": "expression",
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 1600,
+        "height": 1216
+      },
+      "reviewedAt": "2026-11-30T13:30:44.537Z",
+      "evidence": "docs/review-20261129/i-04/参考职责与受控对照.md",
+      "note": "Reviewed the complete original and crop: eyes, brows and mouth remain visible; no arms or hands in the crop. Crop is for identity/expression only, not proof of pose, full body or palette."
+    },
+    {
+      "source": "03_表情/Q版/Q版认真表情__MAID-determined.png",
+      "sha256": "7869aeff6cc27ebfcf52bb7f5558a065e7dfa21a076ba03d65e7d29135f41e41",
+      "use": "expression",
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 912,
+        "height": 981
+      },
+      "reviewedAt": "2026-11-30T13:30:44.537Z",
+      "evidence": "docs/review-20261129/i-04/参考职责与受控对照.md",
+      "note": "Reviewed the complete original and crop: eyes, brows and mouth remain visible; no arms or hands in the crop. Crop is for identity/expression only, not proof of pose, full body or palette."
+    },
+    {
+      "source": "01_形象/Q版/正面全身__AATINF-C04.jpg",
+      "sha256": "65d9c3d4afd59c0155dfd5facfa9b5e132ac5637a693a01324010fe06032b8f5",
+      "use": "identity-outfit",
+      "crop": {
+        "left": 0,
+        "top": 290,
+        "width": 1024,
+        "height": 273
+      },
+      "reviewedAt": "2026-11-30T14:36:18.997Z",
+      "evidence": "docs/review-20261129/i-04-wave-hanfu/挥手换装验证与修复.md",
+      "note": "Reviewed face region preserves eyes, brows and mouth while excluding the maid headband; canonical hair and ahoge remain described in text."
+    },
+    {
+      "source": "03_表情/Q版/表情微笑__AATINF-C12.jpg",
+      "sha256": "9cdaf7d85ea946280546409d18a5a0f894deebf07d85f577a2b360f2bd5f9f61",
+      "use": "expression-outfit",
+      "crop": {
+        "left": 0,
+        "top": 290,
+        "width": 1024,
+        "height": 273
+      },
+      "reviewedAt": "2026-11-30T14:36:18.998Z",
+      "evidence": "docs/review-20261129/i-04-wave-hanfu/挥手换装验证与修复.md",
+      "note": "Reviewed face region preserves eyes, brows and mouth while excluding the maid headband; canonical hair and ahoge remain described in text."
+    },
+    {
+      "source": "02_动作/Q版/双臂自然垂下__HY-idle-frame0.png",
+      "sha256": "0a8c45986c6782b70a76edc42c32309d573880e0576d6464364b23f0baee67c9",
+      "use": "pose-outfit",
+      "crop": {
+        "left": 0,
+        "top": 132,
+        "width": 256,
+        "height": 124
+      },
+      "reviewedAt": "2026-11-30T14:36:18.998Z",
+      "evidence": "docs/review-20261129/i-04-wave-hanfu/挥手换装验证与修复.md",
+      "note": "Reviewed crop preserves shoulders, complete arms, hands and legs; omits headwear, retains part of lower chin and maid clothing; it is not a clothing-free silhouette."
+    },
+    {
+      "source": "04_服装/Q版/古风披发汉服六视图__XW-hanfu-loose-hair.png",
+      "sha256": "cbb75f12ba805f6b3cbd7f790650b99b30d8f46626b8801eed61d25ea9b31c1d",
+      "use": "outfit",
+      "crop": {
+        "left": 170,
+        "top": 250,
+        "width": 240,
+        "height": 240
+      },
+      "reviewedAt": "2026-11-30T14:36:18.998Z",
+      "evidence": "docs/review-20261129/i-04-wave-hanfu/挥手换装验证与修复.md",
+      "note": "Reviewed front-view garment region preserves crossed collar, sash and long skirt, excludes face and other views; hands/stance remain and are not approved as a pose."
+    }
+  ],
+  "excluded": [
+    {
+      "source": "03_表情/Q版/表情困倦__AATINF-C78.jpg",
+      "reason": "Hand overlaps cheek; a rectangle cannot preserve the expression while excluding the hand. Not approved for expression isolation beside an independent pose."
+    }
+  ]
+}

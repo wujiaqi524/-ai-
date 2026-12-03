@@ -1,0 +1,28 @@
+{
+  "package": "dsh-self",
+  "version": "0.10.20",
+  "upstream": "https://github.com/xiaoyeziyinxing/dsh-self",
+  "license": "MIT",
+  "files": [
+    {
+      "path": "lib/index.js",
+      "baselineSha256": "dd342d35600f83122affe19f6569a0b33b79aa62580b27657ff1307d91ce526d"
+    },
+    {
+      "path": "lib/client.js",
+      "baselineSha256": "223df20859ad0c3d5437139452a85859928d332495e5366fad349cce781b2921"
+    },
+    {
+      "path": "lib/chat.js",
+      "baselineSha256": "5dc75c24951045cdd17cd7f3be11ed5667d2cb0eef810c970686116af3d017fd"
+    },
+    {
+      "path": "lib/qq.js",
+      "baselineSha256": "096b04e5f9c3b5978643599b8be36d0d1e444801962d6ae920b1f7b7e3591d53"
+    },
+    {
+      "path": "lib/qq.d.ts",
+      "baselineSha256": "ea61babfe774d2d8235b9aee9a71a3802b5e111c6e8f0b086fdf2c39d434b5fb"
+    }
+  ]
+}

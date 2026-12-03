@@ -1,0 +1,10 @@
+env/
+cache/
+models/
+output/
+logs/
+__pycache__/
+breeze/runtime/
+jobs/
+singing/runtime/
+singing/input/

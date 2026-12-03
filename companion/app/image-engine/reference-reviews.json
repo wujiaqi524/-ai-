@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "note": "Explicit visual reviews bound to current file bytes and a stated use. Rejection of one pose/gaze use does not reject unrelated identity, style or closed-eye uses. No new approvals or sample passes inferred.",
+  "assets": [
+    {
+      "assetId": "d1d98d724d5f9b96a92c4baa",
+      "file": "01_形象/Q版/正面全身__AATINF-C04.jpg",
+      "dimension": "pose",
+      "kind": "arms-down",
+      "caseIds": [
+        "arms-down"
+      ],
+      "form": "chibi",
+      "sha256": "65d9c3d4afd59c0155dfd5facfa9b5e132ac5637a693a01324010fe06032b8f5",
+      "status": "rejected",
+      "reviewedAt": "2026-11-30T09:53:11.288Z",
+      "evidence": "docs/review-20261129/i-03/现有素材审阅结论.md",
+      "note": "双前臂向两侧伸出，手心向上；不是双臂自然垂下。"
+    },
+    {
+      "assetId": "dc1ef653448b12891b4523bf",
+      "file": "01_形象/Q版/侧面全身__AATINF-C05.jpg",
+      "dimension": "pose",
+      "kind": "arms-down",
+      "caseIds": [
+        "arms-down"
+      ],
+      "form": "chibi",
+      "sha256": "a5f9902ae67e808c6bacc18e355180c2bfc30b399d65902ba0c5bcb6126ce311",
+      "status": "rejected",
+      "reviewedAt": "2026-11-30T09:53:11.288Z",
+      "evidence": "docs/review-20261129/i-03/现有素材审阅结论.md",
+      "note": "侧身图只能确认近侧手的位置，远侧手臂遮挡；不能证明双臂均自然下垂。"
+    },
+    {
+      "assetId": "3c5e05a9a306d53ea87ed8ea",
+      "file": "01_形象/Q版/背面全身__AATINF-C06.jpg",
+      "dimension": "pose",
+      "kind": "arms-down",
+      "caseIds": [
+        "arms-down"
+      ],
+      "form": "chibi",
+      "sha256": "d1aeef97cddf9fbfb326ad7403ed73f1682d4a8ba48ae79afed0b474c32ff600",
+      "status": "rejected",
+      "reviewedAt": "2026-11-30T09:53:11.288Z",
+      "evidence": "docs/review-20261129/i-03/现有素材审阅结论.md",
+      "note": "背面头发和服装遮住手臂与双手；不能证明完整双臂位置。"
+    },
+    {
+      "assetId": "f75fac8454eb7b281d4bd513",
+      "file": "01_形象/Q版/3-4侧身全身__AATINF-C07.jpg",
+      "dimension": "pose",
+      "kind": "arms-down",
+      "caseIds": [
+        "arms-down"
+      ],
+      "form": "chibi",
+      "sha256": "cbc265f04d747fecb8faa9e710436adf812e90ac9f381966d0547b07ece7a386",
+      "status": "rejected",
+      "reviewedAt": "2026-11-30T09:53:11.288Z",
+      "evidence": "docs/review-20261129/i-03/现有素材审阅结论.md",
+      "note": "双前臂外展、手心向上；3/4朝向不改变动作不符的事实。"
+    },
+    {
+      "assetId": "1a5d48123a4b2a272687076b",
+      "file": "02_动作/Q版/姿势叉腰站姿__AATINF-C21.jpg",
+      "dimension": "pose",
+      "kind": "arms-down",
+      "caseIds": [
+        "arms-down"
+      ],
+      "form": "chibi",
+      "sha256": "c7307ad46aedb3a5f810883e4c9d78c470db1f87398d0dc70611fd7e2289bd3c",
+      "status": "rejected",
+      "reviewedAt": "2026-11-30T09:53:11.288Z",
+      "evidence": "docs/review-20261129/i-03/现有素材审阅结论.md",
+      "note": "双手叉腰，肘部向外；不能代替双臂垂下。"
+    },
+    {
+      "assetId": "bd004d01d0278a35fe58ace3",
+      "file": "02_动作/Q版/姿势双手合十__AATINF-C25.jpg",
+      "dimension": "pose",
+      "kind": "arms-down",
+      "caseIds": [
+        "arms-down"
+      ],
+      "form": "chibi",
+      "sha256": "b558f1fc1e989aa5235ef1ffad80c099b9ba1c313e0d64b1b200179dcdf6cd14",
+      "status": "rejected",
+      "reviewedAt": "2026-11-30T09:53:11.288Z",
+      "evidence": "docs/review-20261129/i-03/现有素材审阅结论.md",
+      "note": "双手在胸前合十；不是自然垂臂。"
+    },
+    {
+      "assetId": "5316a7895b9def4a3b3dd360",
+      "file": "01_形象/Q版/正面半身立绘__AATINF-C49.jpg",
+      "dimension": "pose",
+      "kind": "arms-down",
+      "caseIds": [
+        "arms-down"
+      ],
+      "form": "chibi",
+      "sha256": "53aeac90d0754cf821456769399fef889e40a01a9391961d1bb1f684a94cbb61",
+      "status": "rejected",
+      "reviewedAt": "2026-11-30T09:53:11.288Z",
+      "evidence": "docs/review-20261129/i-03/现有素材审阅结论.md",
+      "note": "前臂向两侧伸出、手心向上；标题含半身不能证明自然垂臂。"
+    },
+    {
+      "assetId": "b76f8c3c9e0675cac7fd11b1",
+      "file": "03_表情/Q版/害羞脸红胸像__AATINF-P2.jpg",
+      "dimension": "pose",
+      "kind": "arms-down",
+      "caseIds": [
+        "arms-down"
+      ],
+      "form": "chibi",
+      "sha256": "068efcc8d4ec12d079c1c0eb9b66dc906c079ad6d3c02a21409faa6a05bd572c",
+      "status": "rejected",
+      "reviewedAt": "2026-11-30T09:53:11.288Z",
+      "evidence": "docs/review-20261129/i-03/现有素材审阅结论.md",
+      "note": "双手抬在胸前且画面不含完整双腿；只能作为相应用途的候选，不能证明自然垂臂或全身构图。"
+    },
+    {
+      "assetId": "114762f41ab12aad7b2940c5",
+      "file": "01_形象/Q版/鲸鱼娘基础六视图__XW-base-six-views.png",
+      "dimension": "pose",
+      "kind": "arms-down",
+      "caseIds": [
+        "arms-down"
+      ],
+      "form": "chibi",
+      "sha256": "451fccc6f5ce644d65ba4d63981a94745bc38dff8a51679e33528f853942f259",
+      "status": "rejected",
+      "reviewedAt": "2026-11-30T09:53:11.288Z",
+      "evidence": "docs/review-20261129/i-03/现有素材审阅结论.md",
+      "note": "六视图正面和3/4的双臂向两侧伸出；侧面远侧手遮挡，背面双臂被发遮挡。不能裁切后当作双臂均可见的垂臂参考。"
+    },
+    {
+      "assetId": "3d35095b5d275e582d5cb0c5",
+      "file": "02_动作/Q版/Q版双手捧书阅读__HY-reading.png",
+      "dimension": "pose",
+      "kind": "arms-down",
+      "caseIds": [
+        "arms-down"
+      ],
+      "form": "chibi",
+      "sha256": "45a7896f19262e122756df4efcf19a6923f16c713de220f2423e31268c49ab8b",
+      "status": "rejected",
+      "reviewedAt": "2026-11-30T09:53:11.288Z",
+      "evidence": "docs/review-20261129/i-03/现有素材审阅结论.md",
+      "note": "双手捧打开的书、双眼完全闭合。可保留闭眼捧书候选用途；不能证明开放或半闭眼视线指向书页，也不是自然垂臂。"
+    },
+    {
+      "assetId": "3d35095b5d275e582d5cb0c5",
+      "file": "02_动作/Q版/Q版双手捧书阅读__HY-reading.png",
+      "dimension": "gaze",
+      "kind": "reading-pages",
+      "caseIds": [
+        "reading-gaze"
+      ],
+      "form": "chibi",
+      "sha256": "45a7896f19262e122756df4efcf19a6923f16c713de220f2423e31268c49ab8b",
+      "status": "rejected",
+      "reviewedAt": "2026-11-30T09:53:11.288Z",
+      "evidence": "docs/review-20261129/i-03/现有素材审阅结论.md",
+      "note": "双眼完全闭合，无法证明视线看向书页；拒绝的仅为书页视线用途，不是拒绝所有捧书或闭眼场景。"
+    },
+    {
+      "assetId": "3da0be830f1d11a9bca49228",
+      "file": "02_动作/Q版/双臂自然垂下__HY-idle-frame0.png",
+      "dimension": "pose",
+      "kind": "arms-down",
+      "caseIds": [
+        "arms-down"
+      ],
+      "form": "chibi",
+      "status": "approved",
+      "sha256": "0a8c45986c6782b70a76edc42c32309d573880e0576d6464364b23f0baee67c9",
+      "reviewedAt": "2026-11-30T12:44:29.628Z",
+      "evidence": "docs/review-20261129/i-03/垂臂参考补充与审阅.md",
+      "note": "逐帧目视检查：双肩放松、双上臂向下、前臂轻微外斜，双手低于腰部且朝下可见，没有抬手、托掌或握物。批准自然垂臂动作用途；不批准手指解剖、完整人物、配色或书页视线。原图为768×256三帧图，只提取左侧完整256×256帧，未裁掉肢体、尾巴或重绘。"
+    }
+  ],
+  "samples": []
+}
