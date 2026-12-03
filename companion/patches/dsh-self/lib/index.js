@@ -2758,6 +2758,12 @@ export function apply(ctx, config = {}) {
                     && (evt.messageType === 'private' || (evt.atSelf && groupAllowed(acc, evt.groupId)))
                     && permits(users, resolvePrincipal(users, uid, { accountId: acc.id }), 'chat');
             };
+            const personalVoiceReady = () => {
+                try {
+                    const profile = readPersonalVoiceProfile({ accountId: acc.id, histKey: conversationKey }, personalVoices.profile);
+                    return !!profile && voiceRuntimeStatus({ profile }).speech.canAttempt === true;
+                } catch { return false; }
+            };
             if (command && command.kind !== 'rewrite') {
                 if (!await qqMessageHistory.claimCommand(inputRecord, command.kind)) return;
                 const commandAllowed = () => allowed() && qqTurns.isCurrent(conversationKey, incomingRevision);
@@ -2765,8 +2771,7 @@ export function apply(ctx, config = {}) {
                     resolvePrincipal(users, uid, { accountId: acc.id }), capability); };
                 const output = await qqCommands.run(command, { owner: principal.owner, allowed: commandAllowed, canUse,
                     scope: { accountId: acc.id, histKey: conversationKey },
-                    canVoice: () => canUse('tts') && readVoiceChatSettings().enabled && voiceRuntimeStatus().speech.identityVerified
-                        && voiceRuntimeStatus().speech.engineFiles?.ready !== false });
+                    canVoice: () => canUse('tts') && personalVoiceReady() });
                 if (!commandAllowed()) return;
                 const previewDisabled = output.sample && !readVoiceChatSettings().enabled;
                 let commandResult, replyText = previewDisabled ? '语音输出当前不可用，这次没有发试听，也没有切换音色。' : output.text ?? `【音色试听：${output.label}，未切换声音】`;
@@ -2798,8 +2803,7 @@ export function apply(ctx, config = {}) {
                 const typedControl = typedUserText(inputRecord.message);
                 if (voiceModeDirective(typedControl).mode) {
                     const modeResult = voiceReplyModes.apply({ accountId: acc.id, histKey: conversationKey }, typedControl, {
-                        canEnable: permits(ucfg, principal, 'tts') && readVoiceChatSettings().enabled
-                            && voiceRuntimeStatus().speech.identityVerified && voiceRuntimeStatus().speech.engineFiles?.ready !== false,
+                        canEnable: permits(ucfg, principal, 'tts') && personalVoiceReady(),
                     });
                     inputRecord.message.voiceModeControl = { source: 'typed-user', note: modeResult.note, failed: modeResult.failed === true, blocked: modeResult.blocked === true };
                     persistChatHist(conversationKey);
@@ -2824,8 +2828,7 @@ export function apply(ctx, config = {}) {
                     const currentUsers = userRegistry.readForAccess();
                     const currentPrincipal = resolvePrincipal(currentUsers, uid, { accountId: acc.id });
                     const modeResult = voiceReplyModes.apply({ accountId: acc.id, histKey: conversationKey }, spokenControl, {
-                        canEnable: permits(currentUsers, currentPrincipal, 'tts') && readVoiceChatSettings().enabled
-                            && voiceRuntimeStatus().speech.identityVerified && voiceRuntimeStatus().speech.engineFiles?.ready !== false,
+                        canEnable: permits(currentUsers, currentPrincipal, 'tts') && personalVoiceReady(),
                     });
                     inputRecord.message.voiceModeControl = { source: 'automatic-transcript', note: modeResult.note,
                         failed: modeResult.failed === true, blocked: modeResult.blocked === true };
@@ -2875,7 +2878,7 @@ export function apply(ctx, config = {}) {
             const plan = await createTurnPlan({ text: evt.text, history: previousHistory, runtimeId: qqMessageHistory.runtimeId,
                 voiceMode: voiceSnapshot?.mode ?? 'text',
                 voiceModeAvailable: !voiceScope || (voiceSnapshot.ready && !modeControl?.failed && !modeControl?.blocked
-                    && voiceRuntimeStatus().speech.engineFiles?.ready !== false),
+                    && personalVoiceReady()),
                 voiceControlText: pendingVoiceInputs.map(controlUserText).filter(Boolean).join('\n'),
                 identity: { accountId: acc.id, conversationKey, userId: uid, messageId: evt.messageId, fallbackId: timing.snapshot().turnId },
                 revision: incomingRevision, privateChat: evt.messageType === 'private', hasImages: !!evt.images?.length,

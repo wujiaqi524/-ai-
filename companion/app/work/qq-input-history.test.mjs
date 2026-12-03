@@ -11,12 +11,12 @@ import { mediaIntent, recentQzoneContext, recentMediaContext, isPhotoFollowup } 
 import { buildDialogueContext } from '../dialogue-context.mjs';
 import { resolveImageIntent } from '../image-intent.mjs';
 import { createTurnPlan, turnPlanContext } from '../turn-plan.mjs';
-import { personalVoiceContext } from '../personal-voice.mjs';
+import { personalVoiceContext, readPersonalVoiceProfile } from '../personal-voice.mjs';
 import { createImageFeedback } from '../image-feedback.mjs';
 import { createTurnCollector } from '../turn-taking.mjs';
 import { resolvePrincipal, permits } from '../access-policy.mjs';
 import { typedUserText, controlUserText, pendingUserInputs } from '../conversation-input.mjs';
-import { voiceModeDirective, spokenVoiceModeControl } from '../voice-reply-mode.mjs';
+import { createVoiceReplyModes, voiceModeDirective, spokenVoiceModeControl } from '../voice-reply-mode.mjs';
 import { taskRecoveryContext } from '../task-store.mjs';
 import { readImageCapabilities, imageCapabilitiesContext } from '../image-capabilities.mjs';
 import { parseQqCommand, createQqCommands } from '../qq-commands.mjs';
@@ -44,6 +44,7 @@ function harness({ requestImage, getImageJobStatus = async () => null, cancelIma
   const context = vm.createContext({ createTurnTiming, qqAudioInput: audioInput, audioTurnText, createTurnPlan, turnPlanContext,
     createImageFeedback: options => createImageFeedback({ ...options, send: async () => ({ ok: false }) }),
     personalVoiceContext: scope => personalVoiceContext(scope, () => ({ voice: { label: 'fixture voice' }, personalRevision: 0 })),
+    readPersonalVoiceProfile, personalVoices: { profile: () => ({ voice: { id: 'fixture-voice', label: 'fixture voice' } }) },
     typedUserText, controlUserText, pendingUserInputs, voiceModeDirective, spokenVoiceModeControl, taskRecoveryContext, readImageCapabilities: capabilityReader, imageCapabilitiesContext,
     parseQqCommand, qqCommands: commandRunner ?? { run: async () => ({ text: 'fixture command' }) }, sendQqPrivate: commandSend,
     readVoiceChatSettings: () => ({ enabled: voiceEnabled }),
@@ -51,7 +52,7 @@ function harness({ requestImage, getImageJobStatus = async () => null, cancelIma
     encodeVoiceSample: async sample => { assert.ok(Buffer.isBuffer(sample)); return { silk: Buffer.from('fixture'), durationMs: 1000 }; },
     sendPrivateVoice: previewSend,
     voiceReplyModes: replyModes,
-    voiceRuntimeStatus: () => ({ speech: { identityVerified: true, engineFiles: { ready: true } } }),
+    voiceRuntimeStatus: () => ({ speech: { identityVerified: true, engineFiles: { ready: true }, canAttempt: voiceEnabled } }),
     qqAccounts: [{ id: 'offline', enabled: true, name: 'offline', apiBase: 'http://fixture', agentId: 'fixture' }],
     onebotIngress: { authenticate: ({ accounts }) => accounts[0] },
     userRegistry: { readForAccess: access, command: () => null },
@@ -83,6 +84,50 @@ function harness({ requestImage, getImageJobStatus = async () => null, cancelIma
 }
 
 const settle = async () => { await new Promise(resolve => setImmediate(resolve)); };
+
+function memoryModes() {
+  const files = new Map(); let writes = 0;
+  const io = {
+    readFileSync(p) { if (!files.has(p)) throw Object.assign(Error('Absent'), { code: 'ENOENT' }); return files.get(p); },
+    writeFileSync(p, value) { files.set(p, value); writes++; },
+    renameSync(from, to) { files.set(to, files.get(from)); files.delete(from); },
+    unlinkSync(p) { if (!files.delete(p)) throw Object.assign(Error('Absent'), { code: 'ENOENT' }); },
+  };
+  return { modes: createVoiceReplyModes({ file: 'memory', io }), writes: () => writes };
+}
+
+test('actual QQ entry persists a bare request but a counted request leaves future text replies unchanged', async () => {
+  const f = memoryModes(), modes = f.modes, scope = { accountId: 'offline', histKey: 'qq:111111' }, plans = [], notices = [];
+  const h = harness({ replyModes: modes, commandRunner: createQqCommands({ modes }),
+    commandSend: async (_fetch, _account, _target, text) => { notices.push(text); return { ok: true, messageId: 1000 + notices.length }; } });
+  h.context.voiceRuntimeStatus = options => { assert.equal(options.profile.voice.id, 'fixture-voice'); return { speech: { canAttempt: true } }; };
+  h.context.platformReplyTurn = (...args) => { plans.push(args[14].plan);
+    h.rows().push({ role: 'assistant', content: 'synthetic answer', qqAccountId: 'offline', ts: Date.now() }); };
+  h.send('发语音', 9101); await settle();
+  assert.equal(modes.get(scope).mode, 'voice', JSON.stringify({ notices, errors: h.errors, rows: h.rows().map(row => ({ command: row.qqCommand, account: row.qqAccountId })) }));
+  assert.equal(plans.length, 0); assert.match(notices[0], /已开启语音聊天/);
+  h.send('你好', 9102); await settle(); assert.equal(plans[0].voice, true);
+  h.send('文字聊', 9103); await settle(); assert.equal(modes.get(scope).mode, 'text');
+  const writes = f.writes();
+  h.send('发一条语音', 9104); await settle(); assert.equal(plans[1].voice, true);
+  assert.equal(f.writes(), writes); assert.equal(modes.get(scope).mode, 'text');
+  h.send('再聊一句', 9105); await settle(); assert.equal(plans[2].voice, false);
+  assert.deepEqual(h.errors, []);
+});
+
+test('actual spoken entry distinguishes a counted recording request from enabling the durable mode', async () => {
+  const f = memoryModes(), scope = { accountId: 'offline', histKey: 'qq:111111' }, plans = []; let text = '发一条语音';
+  const h = harness({ replyModes: f.modes, audioInput: { cancel() {}, prepare: async () => [
+    { status: 'transcribed', inputQuality: 'not-assessed', text },
+  ] } });
+  h.context.platformReplyTurn = (...args) => { plans.push(args[14].plan);
+    h.rows().push({ role: 'assistant', content: 'synthetic answer', qqAccountId: 'offline', ts: Date.now() }); };
+  h.send('', 9201, { records: [{ file: 'fixture.amr' }] }); await settle();
+  assert.equal(plans[0].voice, true); assert.equal(f.writes(), 0); assert.equal(f.modes.get(scope).mode, 'text');
+  text = '发语音'; h.send('', 9202, { records: [{ file: 'fixture2.amr' }] }); await settle();
+  assert.equal(plans[1].voice, true); assert.equal(f.modes.get(scope).mode, 'voice'); assert.equal(f.writes(), 1);
+  assert.deepEqual(h.errors, []);
+});
 
 test('actual collector merges a drawing request and correction before exactly one gallery dispatch', async () => {
   const calls = [], collect = createTurnCollector({ quietMs: 10, maxMs: 80 });

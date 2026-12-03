@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { typedUserText } from './conversation-input.mjs';
 
-export const CONTINUOUS_VOICE_VERSION = 'continuous-voice-20261203a';
+export const CONTINUOUS_VOICE_VERSION = 'continuous-voice-20261203b';
 const defaultFile = new URL('./voice-reply-modes.json', import.meta.url);
 const empty = () => ({ schemaVersion: 1, modes: {} });
 const modeKey = ({ accountId, histKey } = {}) => {
@@ -14,7 +14,7 @@ const modeKey = ({ accountId, histKey } = {}) => {
 export function voiceModeDirective(value) {
   const text = String(value ?? '').split(/\n【本条/u)[0]
     .replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`|“[^”]*”|「[^」]*」|『[^』]*』|"[^"\n]*"|'[^'\n]*'/gu, '');
-  let mode = null, override = null;
+  let mode = null, override = null, bareVoiceMode = false, beforeBareMode = null;
   for (let clause of text.split('\n').filter(line => !/^\s*(?:>|引用|原话|他说|她说|朋友说|别人说|如果|假如|假设|比如|例如|要是)/u.test(line)).join('\n').split(/[\n，,。；;！!]/u)) {
     clause = clause.trim();
     if (!clause || /^(?:>|引用|原话|他说|她说|朋友说|别人说|如果|假如|假设|比如|例如|要是)/u.test(clause)
@@ -24,22 +24,40 @@ export function voiceModeDirective(value) {
       .replace(/(?:吗|嘛)[？?\s]*$/u, '')
       .replace(/打字/gu, '文字').replace(/文字聊天/gu, '文字聊');
     if (/^(?:(?:改用|改成|换成|切换成|切换到|切到|换|用)\s*)?语音(?:一起|跟我|和我)?聊(?:天)?(?:吧|呗|呀|啊|好吗|可以吗|了|🈶|[？?\s])*$/u.test(clause)) {
+      mode = 'voice'; override = 'voice'; bareVoiceMode = false; continue;
+    }
+    // Bare requests enable the durable mode. Counted/scoped requests below
+    // remain one-shot; never strip their quantity or temporary scope first.
+    if (/^(?:给我|帮我)?发(?:给我)?语音(?:吧|呗|呀|啊|哦|啦|就好|就行|了|[？?\s])*$/u.test(clause)) {
+      if (!bareVoiceMode) beforeBareMode = mode;
+      bareVoiceMode = true;
       mode = 'voice'; override = 'voice'; continue;
+    }
+    if (bareVoiceMode && /^(?:(?:就|只)(?:发|回|要)?(?:给我)?|(?:这次|这条)(?:就|只)?(?:发|回|要)?)?(?:一(?:条|段|句)|条|段|句)(?:就好|就行|好了|吧|了|[？?\s])*$/u.test(clause)) {
+      mode = beforeBareMode; override = 'voice'; bareVoiceMode = false; continue;
     }
     if (/^(?:这次|这句|这条|本次|本轮|这一句|这一条|暂时|先)(?:就|只|请)?(?:用|发|回)?文字(?:回复(?:我)?|回我|回答(?:我)?|聊)?(?:吧|呗|呀|啊|就好|就行|好了|了|[？?\s])*$/u.test(clause)
       || /^(?:这次|这句|这条|本次|本轮|暂时|先)(?:先)?(?:(?:不要|不用|别)(?:用|发)?语音(?:回复(?:我)?|回我)?|不方便听(?:语音)?)(?:吧|了|[？?\s])*$/u.test(clause)) {
       override = 'text'; continue;
     }
     if (/^(?:(?:(?:改回|改用|改|换|切回|切到|切换到|切换成|还是)(?:成|为|用)?|只(?:用|发|回)?|用|发|回)?文字(?:回复(?:我)?|回我|回答(?:我)?|聊)?|(?:关闭|停用|停止|退出|关掉|取消)(?:连续)?语音(?:模式|回复|聊天)?|(?:我现在|现在|我)?不方便听(?:语音|你的声音)?|(?:不要|不用|别)(?:再|一直)?(?:用|发)?语音(?:回复(?:我)?|回我|回答(?:我)?|聊天|聊)?)(?:吧|呗|呀|啊|就好|就行|好了|了|[？?\s])*$/u.test(clause)) {
-      mode = 'text'; override = 'text'; continue;
+      mode = 'text'; override = 'text'; bareVoiceMode = false; continue;
     }
     if (/^(?:(?:接下来|以后|之后|从现在起|后面|一直)(?:我们|咱们)?(?:都|就|一直|先)?(?:用|发)?语音(?:(?:跟我|和我)?(?:聊|说|回|回复|回答)(?:天|我)?)?|(?:开启|打开|启用|切换到|改成|改用)(?:连续语音(?:模式)?|语音模式))(?:吧|就好|就行|好吗|可以吗|了|[？?\s])*$/u.test(clause)) {
-      mode = 'voice'; override = 'voice'; continue;
+      mode = 'voice'; override = 'voice'; bareVoiceMode = false; continue;
     }
-    if (/^(?:算了|不用了|取消|停止|停下|别回上条|不用回上条)(?:吧|了|[？?\s])*$/u.test(clause)) override = 'text';
+    if (/^(?:算了|不用了|取消|停止|停下|别回上条|不用回上条)(?:吧|了|[？?\s])*$/u.test(clause)) {
+      if (bareVoiceMode) { mode = beforeBareMode; bareVoiceMode = false; }
+      override = 'text'; continue;
+    }
     // A later explicit one-shot request can override an earlier text choice,
     // while leaving the durable mode untouched.
-    if (/^(?:这次|这句|这条|本次|本轮|这一句|这一条)?(?:就|只)?(?:用语音(?:(?:跟我|和我)?(?:说|回|聊|回复|回答)(?:我|一句)?)?|语音(?:回复(?:我)?|回我|跟我说|说句话)|(?:发|来|回)(?:给我)?(?:一(?:条|段|句)|条|段|个|一下)?语音)(?:吧|就好|就行|了|[？?\s])*$/u.test(clause)) override = 'voice';
+    if (/^(?:这次|这句|这条|本次|本轮|这一句|这一条)?(?:就|只)?(?:用语音(?:(?:跟我|和我)?(?:说|回|聊|回复|回答)(?:我|一句)?)?|语音(?:回复(?:我)?|回我|跟我说|说句话)|(?:发|来|回)(?:给我)?(?:一(?:条|段|句)|条|段|个|一下)?语音)(?:吧|就好|就行|了|[？?\s])*$/u.test(clause)) {
+      override = 'voice';
+      if (bareVoiceMode && /^(?:这次|这句|这条|本次|本轮|这一句|这一条)|(?:一(?:条|段|句)|条|段|个|一下)语音/u.test(clause)) {
+        mode = beforeBareMode; bareVoiceMode = false;
+      }
+    }
   }
   return { mode, override };
 }
@@ -117,6 +135,7 @@ export function createVoiceReplyModes({ file = defaultFile, io = fs, now = Date.
     status() { const loaded = load(); return { version: CONTINUOUS_VOICE_VERSION, ready: loaded.ready,
       scope: 'bot-account-and-private-peer', defaultMode: 'text', typedControlsOnly: false,
       spokenModeControls: true, singleAudioPartOnly: true, persistsAcrossRestart: true,
+      bareVoiceRequest: 'continuous', countedVoiceRequest: 'single-turn',
       configuredScopes: Object.keys(loaded.data.modes).length, realInteractionVerified: false }; },
   };
 }

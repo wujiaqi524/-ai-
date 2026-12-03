@@ -1,5 +1,5 @@
 import { voiceModeDirective } from './voice-reply-mode.mjs';
-export const QQ_COMMANDS_VERSION = 'qq-commands-20261202b';
+export const QQ_COMMANDS_VERSION = 'qq-commands-20261203a';
 const order = ['library-shaonv-20261130', 'spoken-sweet-v2-20261130', 'spoken-casual-v2-20261130', 'library-yujie-20261130', 'library-shaoyu-20261130'];
 const aliases = { 少女: 'library-shaonv-20261130', 元气: 'library-shaonv-20261130', 软甜: 'spoken-sweet-v2-20261130',
   清糯: 'spoken-casual-v2-20261130', 御姐: 'library-yujie-20261130', 少御: 'library-shaoyu-20261130' };
@@ -14,10 +14,11 @@ export function parseQqCommand(value) {
   const direct = text.replace(/[。！!？?]+$/u, '').trim();
   // Existing scoped and mixed controls keep their conversational reply path.
   // Standalone chat-mode requests receive a deterministic acknowledgement.
-  if (!/[，,。；;！!？?`]/u.test(direct)
-      && /^(?:(?:那就|那|好的|好|我们|咱们|咱俩|请你|请|你就|你|就)\s*)*(?:(?:改回|改用|改|换成|换|切回|切到|切换到|切换成|还是|用)\s*)?(?:打字(?:聊(?:天)?)?|文字聊(?:天)?|语音(?:一起|跟我|和我)?聊(?:天)?)(?:吧|呗|呀|啊|好吗|可以吗|了|\s)*$/u.test(direct)) {
+  if (!/[，,。；;！!？?`]/u.test(direct)) {
     const directive = voiceModeDirective(direct);
-    if (directive.mode && directive.override === directive.mode) return { kind: 'mode', mode: directive.mode };
+    const standaloneChat = /^(?:(?:那就|那|好的|好|我们|咱们|咱俩|请你|请|你就|你|就)\s*)*(?:(?:改回|改用|改|换成|换|切回|切到|切换到|切换成|还是|用)\s*)?(?:打字(?:聊(?:天)?)?|文字聊(?:天)?|语音(?:一起|跟我|和我)?聊(?:天)?)(?:吧|呗|呀|啊|好吗|可以吗|了|\s)*$/u.test(direct);
+    const bareVoice = directive.mode === 'voice' && /发(?:给我)?语音/u.test(direct);
+    if ((standaloneChat || bareVoice) && directive.mode && directive.override === directive.mode) return { kind: 'mode', mode: directive.mode };
   }
   if (/^(?:(?:现在|目前|当前)(?:的)?(?:是|用的|用的是)?(?:什么|哪个)?音色(?:是(?:什么|哪个))?|(?:现在|目前|当前)?(?:用的)?(?:是)?(?:什么|哪个)音色|音色(?:切换|换)(?:成功|好了|好|成)(?:了)?)(?:吗|了吗|了没|没有|没)?[。！!？?]*$/u.test(text)) return { kind: 'voice-status' };
   const voice = /^(?:\/(?:音色|切换音色)|切换音色|换音色)\s+(.{1,40})$/u.exec(text);
@@ -42,7 +43,8 @@ export function parseQqCommand(value) {
 export const qqHelpText = owner => [
   '小鲸鱼 · QQ菜单', '平时直接聊天、发录音或图片就行。', '',
   '音色 → 查看声音编号', '/音色 1 → 切换你自己的声音', '/试听 1 → 听这个声音，不切换',
-  '/语音 → 以后用语音聊', '/文字 → 改回文字', '/发图 海边 → 从图库挑图',
+  '发语音 或 /语音 → 以后用语音聊', '发一条语音 → 只回复这一条，不切换模式',
+  '打字聊、文字聊 或 /文字 → 改回文字', '/发图 海边 → 从图库挑图',
   '/画图 Q版小鲸鱼挥手 → 画新图', '/进度 → 查刚才的图片', '/取消 → 停止当前图片任务',
   '/图片能力 → 问能画什么', '/称呼 小林 → 设置自己的称呼', '/回复 简短 → 回复短一些（也可填“详细”）',
   '/状态 → 当前声音和聊天模式',

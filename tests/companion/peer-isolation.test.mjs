@@ -13,7 +13,7 @@ import { createQqTurns } from '../../companion/app/qq-turns.mjs';
 import { createQqMessageHistory } from '../../companion/app/qq-message-history.mjs';
 import { createTurnTiming } from '../../companion/app/turn-budget.mjs';
 import { createTurnPlan, turnPlanContext } from '../../companion/app/turn-plan.mjs';
-import { personalVoiceContext } from '../../companion/app/personal-voice.mjs';
+import { personalVoiceContext, readPersonalVoiceProfile } from '../../companion/app/personal-voice.mjs';
 import { resolvePrincipal, permits } from '../../companion/app/access-policy.mjs';
 import { pendingUserInputs, typedUserText, controlUserText } from '../../companion/app/conversation-input.mjs';
 import { voiceModeDirective, spokenVoiceModeControl } from '../../companion/app/voice-reply-mode.mjs';
@@ -202,11 +202,12 @@ function ingressHarness(t, { binding = uid => 'agent-' + uid } = {}) {
   let messageId = 1;
   const context = vm.createContext({ createTurnTiming, createTurnPlan, turnPlanContext, voiceModeDirective, spokenVoiceModeControl, voiceReplyModes: modes, taskRecoveryContext,
     personalVoiceContext: scope => personalVoiceContext(scope, () => ({ voice: { label: 'fixture voice' }, personalRevision: 0 })),
+    readPersonalVoiceProfile, personalVoices: { profile: () => ({ voice: { id: 'fixture-voice', label: 'fixture voice' } }) },
     typedUserText, controlUserText, pendingUserInputs, qqTurns: turns, qqMessageHistory: inputs, chatHists: histories,
     qqAccounts: [{ id: 'bot-a', enabled: true, apiBase: 'http://synthetic.invalid', agentId: 'public' }],
     onebotIngress: { authenticate: ({ accounts }) => accounts[0] }, userRegistry: { readForAccess: () => cfg, command: () => null },
     resolvePrincipal, permits, wxSeen: () => true, parseOnebotEvent: body => ({ messageType: 'private', nickname: 'fixture', ...body }),
-    readVoiceChatSettings: () => ({ enabled: true }), voiceRuntimeStatus: () => ({ speech: { identityVerified: true } }), persistChatHist() {},
+    readVoiceChatSettings: () => ({ enabled: true }), voiceRuntimeStatus: () => ({ speech: { identityVerified: true, canAttempt: true } }), persistChatHist() {},
     qqAudioInput: { cancel: key => { cancelled.push(key); gates.get(key)?.resolve([]); }, prepare: key => {
       const gate = deferred(); gates.set(key, gate); return gate.promise;
     } }, audioTurnText,

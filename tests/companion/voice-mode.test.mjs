@@ -7,7 +7,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { createVoiceReplyModes, voiceModeDirective, spokenVoiceModeControl, CONTINUOUS_VOICE_VERSION } from '../../companion/app/voice-reply-mode.mjs';
 import { createTurnPlan, turnPlanContext } from '../../companion/app/turn-plan.mjs';
-import { personalVoiceContext } from '../../companion/app/personal-voice.mjs';
+import { personalVoiceContext, readPersonalVoiceProfile } from '../../companion/app/personal-voice.mjs';
 import { typedUserText, controlUserText, pendingUserInputs } from '../../companion/app/conversation-input.mjs';
 import { deliverManualVoiceReply } from '../../companion/app/reply-voice.mjs';
 import { createQqTurns } from '../../companion/app/qq-turns.mjs';
@@ -196,6 +196,7 @@ function runtimeHarness(t, { modes: suppliedModes, synthesis, encode, voiceOutco
   const history = createQqMessageHistory({ histories, persist: () => {}, trimHistory: value => value });
   const context = vm.createContext({ createTurnTiming, createTurnPlan, turnPlanContext, voiceModeDirective, spokenVoiceModeControl, voiceReplyModes: modes, taskRecoveryContext,
     personalVoiceContext: scope => personalVoiceContext(scope, () => ({ voice: { label: 'fixture voice' }, personalRevision: 0 })),
+    readPersonalVoiceProfile, personalVoices: { profile: () => profile },
     typedUserText, controlUserText, pendingUserInputs, parseQqCommand,
     qqCommands: createQqCommands({ modes }),
     qqAccounts: [account], onebotIngress: { authenticate: ({ accounts }) => accounts[0] },
@@ -210,7 +211,7 @@ function runtimeHarness(t, { modes: suppliedModes, synthesis, encode, voiceOutco
     agentForQqUser: () => 'fixture', chatAgents: [{ id: 'fixture' }], chatBusy: new Set(), chatScheduler: scheduler,
     startTyping: () => () => {}, setTimeout: callback => { callback(); return 0; }, firstReplyPause: () => 0,
     qqReplyBubbles: text => [text], naturalizeQqPunctuation: text => text, deliverReplyBubbles,
-    readVoiceChatSettings: () => ({ ...settings, enabled }), voiceRuntimeStatus: () => ({ speech: { identityVerified: true } }),
+    readVoiceChatSettings: () => ({ ...settings, enabled }), voiceRuntimeStatus: () => ({ speech: { identityVerified: true, canAttempt: enabled } }),
     createMediaTransportGate: () => ({ assertReady: async () => account }),
     deliverManualVoiceReply: args => deliverManualVoiceReply({ ...args, getSettings: () => ({ ...settings, enabled }), getProfile: () => profile,
       verifySpeech: async () => ({ state: 'matched' }),
